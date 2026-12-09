@@ -1177,36 +1177,133 @@ $("runAnalysisBtn").addEventListener("click", function(){
   }
   $("analysisWrap").scrollIntoView({ behavior:"smooth", block:"center" });
 });
+/* ============ RELATÓRIO DE DIAGNÓSTICO EM PDF (profissional, com fotos) ============ */
+var PRO_PHOTO_LABELS = {frente:"Frente", costas:"Costas", latDir:"Lateral direita", latEsq:"Lateral esquerda"};
+/* Devolve a foto do paciente já com as marcações (alfinetes + mapa de calor) desenhadas.
+   Usa a imagem final gravada pelo paciente quando existe; senão, compõe a foto
+   original com os marcadores da ficha. cb(url, largura, altura) — url null se falhar. */
+function proPhotoDataUrl(k, cb){
+  var f = (proFicha.fotos || {})[k];
+  if(!f) return cb(null, 0, 0);
+  if(f.imgFinal){
+    var im0 = new Image();
+    im0.onload = function(){ cb(f.imgFinal, im0.naturalWidth, im0.naturalHeight); };
+    im0.onerror = function(){ cb(f.imgFinal, 800, 1000); };
+    im0.src = f.imgFinal;
+    return;
+  }
+  if(!f.img) return cb(null, 0, 0);
+  var img = new Image();
+  img.onload = function(){
+    try{
+      var c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      var ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      drawAnnotCanvas(ctx, f.strokes, f.pins, c.width, c.height);
+      cb(c.toDataURL("image/jpeg", 0.85), c.width, c.height);
+    }catch(e){ cb(null, 0, 0); }
+  };
+  img.onerror = function(){ cb(null, 0, 0); };
+  img.src = f.img;
+}
 $("dlLaudoBtn").addEventListener("click", function(){
   if(!proFicha) return;
   var f = proFicha;
-  var corpo =
-    "LAUDO M.A.P.A. — DIAGNÓSTICO DE MOVIMENTO E POSTURA\n" +
-    "Paciente: " + (f.paciente.nome || "—") + "\n" +
-    "Data da ficha: " + new Date(f.enviadoEm).toLocaleString("pt-BR") + "\n\n" +
-    fichaTexto(f) + "\n\n" +
-    "== PRÉ-DIAGNÓSTICO AUTOMÁTICO ==\n" + gerarAnalise(f) + "\n\n" +
-    "== REVISÃO DO PROFISSIONAL ==\n" + ($("proReview").value || "—") + "\n\n" +
-    "== DIAGNÓSTICO PROVÁVEL FINAL ==\n" + ($("proFinalDx").value || "—") + "\n\n" +
-    "== CONDUTA PROPOSTA ==\n" + ($("proPlan").value || "—") + "\n\n" +
-    "Profissional responsável: Cyan Lopes — Personal Trainer, especialista em Diagnóstico de Movimento e Biomecânica.";
-  if(window.jspdf && window.jspdf.jsPDF){
-    try {
-      var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
-      var W = 210, M = 16, y = 18;
-      doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.setTextColor(14,124,116);
-      doc.text("Laudo M.A.P.A. — Cyan Lopes", M, y); y += 8;
-      doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(50,50,50);
-      doc.splitTextToSize(corpo, W - M*2).forEach(function(ln){
-        if(y > 282){ doc.addPage(); y = 18; }
-        doc.text(ln, M, y); y += 5.2;
-      });
-      doc.save("laudo-mapa-" + (f.paciente.nome || "paciente").replace(/\s+/g,"-").toLowerCase() + ".pdf");
-      return;
-    } catch(e){ /* cai para o HTML abaixo */ }
+  var nome = f.paciente.nome || "Paciente";
+  var dataFicha = new Date(f.enviadoEm).toLocaleString("pt-BR");
+  var secoes = [
+    {titulo:"História e dados da avaliação", texto: fichaTexto(f)},
+    {titulo:"Pré-diagnóstico automático (motor M.A.P.A.)", texto: gerarAnalise(f)},
+    {titulo:"Revisão do profissional", texto: $("proReview").value || "—"},
+    {titulo:"Diagnóstico provável final", texto: $("proFinalDx").value || "—"},
+    {titulo:"Conduta proposta", texto: $("proPlan").value || "—"}
+  ];
+  var rodapeTxt = "Relatório gerado em " + new Date().toLocaleString("pt-BR") + " · Cyan Lopes — Personal Trainer, especialista em Diagnóstico de Movimento e Biomecânica.\nO diagnóstico provável é uma hipótese clínica a ser validada na avaliação presencial.";
+  var nomeArq = "relatorio-mapa-" + nome.replace(/\s+/g,"-").toLowerCase() + ".pdf";
+  var chaves = ["frente","costas","latDir","latEsq"].filter(function(k){ return (f.fotos || {})[k]; });
+  function coletarFotos(i, lista, done){
+    if(i >= chaves.length) return done(lista);
+    proPhotoDataUrl(chaves[i], function(url, w, h){
+      lista.push({key: chaves[i], url: url, w: w, h: h});
+      coletarFotos(i+1, lista, done);
+    });
   }
-  downloadBlob(new Blob(["<!doctype html><meta charset='utf-8'><pre style='font-family:sans-serif; white-space:pre-wrap;'>" +
-    corpo.replace(/</g,"&lt;") + "</pre>"], {type:"text/html"}), "laudo-mapa.html");
+  coletarFotos(0, [], function(fotos){
+    if(window.jspdf && window.jspdf.jsPDF){
+      try{
+        var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
+        var W = 210, M = 16, y = 18;
+        function novaPagina(){ doc.addPage(); y = 18; }
+        function titulo(t){
+          if(y > 260) novaPagina();
+          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
+          doc.text(t, M, y); y += 7;
+          doc.setDrawColor(14,124,116); doc.line(M, y, W-M, y); y += 6;
+        }
+        function paragrafo(txt){
+          doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(50,50,50);
+          doc.splitTextToSize(txt, W - M*2).forEach(function(ln){
+            if(y > 282){ novaPagina(); }
+            doc.text(ln, M, y); y += 5.2;
+          });
+          y += 3;
+        }
+        /* Cabeçalho do relatório */
+        doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.setTextColor(14,124,116);
+        doc.text("Relatório de Diagnóstico — M.A.P.A.", M, y); y += 8;
+        doc.setFont("helvetica","normal"); doc.setFontSize(11); doc.setTextColor(60,60,60);
+        doc.text("Paciente: " + nome, M, y); y += 6;
+        doc.text("Data da ficha: " + dataFicha + "   ·   Código da ficha: " + (f.codigo || "—"), M, y); y += 10;
+        secoes.forEach(function(s){ titulo(s.titulo); paragrafo(s.texto); });
+        /* Fotos com as marcações, uma por página */
+        fotos.forEach(function(ph){
+          novaPagina();
+          var pf = f.fotos[ph.key];
+          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
+          doc.text("Foto — " + (PRO_PHOTO_LABELS[ph.key] || ph.key), M, y); y += 7;
+          doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(90,90,90);
+          doc.text("Pontos marcados: " + ((pf.pins || []).length) + "  ·  Áreas pintadas: " + ((pf.strokes || []).length), M, y); y += 6;
+          if(ph.url && ph.w && ph.h){
+            var maxW = W - M*2, maxH = 235;
+            var w = maxW, h = w * ph.h / ph.w;
+            if(h > maxH){ h = maxH; w = h * ph.w / ph.h; }
+            doc.addImage(ph.url, "JPEG", (W - w)/2, y, w, h);
+          } else {
+            doc.setFont("helvetica","italic"); doc.setFontSize(10.5); doc.setTextColor(150,80,80);
+            doc.text("A imagem desta foto não pôde ser incluída (arquivo incompleto).", M, y);
+          }
+        });
+        /* Rodapé em todas as páginas */
+        var n = doc.getNumberOfPages();
+        for(var p = 1; p <= n; p++){
+          doc.setPage(p);
+          doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(120,120,120);
+          doc.text("M.A.P.A. — Cyan Lopes · Relatório de diagnóstico · pág. " + p + " de " + n, M, 290);
+        }
+        doc.save(nomeArq);
+        return;
+      }catch(e){ /* cai para o HTML abaixo */ }
+    }
+    /* Fallback sem jsPDF: relatório em HTML, com as fotos embutidas */
+    var html = "<!doctype html><meta charset='utf-8'><title>Relatório de Diagnóstico — M.A.P.A.</title>" +
+      "<body style='font-family:sans-serif; max-width:760px; margin:24px auto; color:#222;'>" +
+      "<h1 style='color:#0e7c74;'>Relatório de Diagnóstico — M.A.P.A.</h1>" +
+      "<p><strong>Paciente:</strong> " + escHtml(nome) + "<br><strong>Data da ficha:</strong> " + escHtml(dataFicha) +
+      "<br><strong>Código da ficha:</strong> " + escHtml(f.codigo || "—") + "</p>";
+    secoes.forEach(function(s){
+      html += "<h2 style='color:#0e7c74; border-bottom:1px solid #0e7c74;'>" + escHtml(s.titulo) + "</h2>" +
+        "<p style='white-space:pre-wrap;'>" + escHtml(s.texto) + "</p>";
+    });
+    fotos.forEach(function(ph){
+      var pf = f.fotos[ph.key];
+      html += "<h2 style='color:#0e7c74; border-bottom:1px solid #0e7c74;'>Foto — " + escHtml(PRO_PHOTO_LABELS[ph.key] || ph.key) + "</h2>" +
+        "<p>Pontos marcados: " + ((pf.pins || []).length) + " · Áreas pintadas: " + ((pf.strokes || []).length) + "</p>";
+      if(ph.url) html += "<img src='" + ph.url + "' style='max-width:100%; border:1px solid #ccc; border-radius:8px;'>";
+    });
+    html += "<hr><p style='font-size:12px; color:#666; white-space:pre-wrap;'>" + escHtml(rodapeTxt) + "</p></body>";
+    downloadBlob(new Blob([html], {type:"text/html"}), nomeArq.replace(".pdf",".html"));
+  });
 });
 
 goStep(1);
