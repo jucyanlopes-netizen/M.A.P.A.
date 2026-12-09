@@ -1,0 +1,1213 @@
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var $$ = function(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); };
+
+/* ============ MODE TOGGLE ============ */
+var modeNotePatient = "<strong>Área do paciente.</strong> Nada é salvo em servidor: suas respostas ficam apenas neste navegador até você gerar a ficha no final. Ao enviar, a ficha é <strong>criptografada</strong> — só o profissional, com a chave dele, consegue abrir.";
+var modeNotePro = "<strong>Área do profissional.</strong> Nada é salvo em servidor: a ficha do paciente é lida apenas neste navegador, enquanto esta página estiver aberta. Fichas cifradas (MAPA2) só abrem com a sua chave privada carregada abaixo.";
+function setMode(pro){
+  $("viewPatient").style.display = pro ? "none" : "";
+  $("viewPro").style.display = pro ? "" : "none";
+  $("modePatient").classList.toggle("on", !pro);
+  $("modePro").classList.toggle("on", pro);
+  document.querySelector(".progress-card").style.display = pro ? "none" : "";
+  $("modeNote").innerHTML = pro ? modeNotePro : modeNotePatient;
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+$("modePatient").addEventListener("click", function(){ setMode(false); });
+$("modePro").addEventListener("click", function(){ setMode(true); });
+
+/* ============ STEPS ============ */
+var STEP_NAMES = ["Seus dados","História da dor","Suas fotos","Corpo e mente","Postura diária","Revisão e envio"];
+var currentStep = 1, totalSteps = 6;
+var dotsWrap = $("stepsDots");
+STEP_NAMES.forEach(function(name, i){
+  var b = document.createElement("button");
+  b.type = "button"; b.textContent = (i+1) + ". " + name; b.dataset.goto = i+1;
+  b.addEventListener("click", function(){ goStep(i+1); });
+  dotsWrap.appendChild(b);
+});
+function goStep(n){
+  currentStep = Math.max(1, Math.min(totalSteps, n));
+  $$(".step").forEach(function(s){ s.classList.toggle("on", +s.dataset.step === currentStep); });
+  $$("#stepsDots button").forEach(function(b, i){
+    b.classList.toggle("on", i+1 === currentStep);
+    b.classList.toggle("done", i+1 < currentStep);
+  });
+  $("progressTitle").textContent = "Etapa " + currentStep + " de " + totalSteps + " — " + STEP_NAMES[currentStep-1];
+  var pct = Math.round(currentStep/totalSteps*100);
+  $("progressPct").textContent = pct + "%";
+  $("progressBar").style.width = pct + "%";
+  if(currentStep === 6) renderReview();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+$$("[data-next]").forEach(function(b){ b.addEventListener("click", function(){
+  if(currentStep === 1 && !$("f_nome").value.trim()){
+    $("f_nome").focus(); $("f_nome").style.borderColor = "var(--pain)";
+    return;
+  }
+  if(currentStep === 2 && !$("d_queixa").value.trim()){
+    $("d_queixa").focus(); $("d_queixa").style.borderColor = "var(--pain)";
+    return;
+  }
+  goStep(currentStep+1);
+});});
+$$("[data-back]").forEach(function(b){ b.addEventListener("click", function(){ goStep(currentStep-1); }); });
+
+/* sliders */
+$("d_intensidade").addEventListener("input", function(){ $("dorVal").textContent = this.value; });
+$("p_estresse").addEventListener("input", function(){ $("stressVal").textContent = this.value; });
+
+/* ============ HELPERS ============ */
+function val(id){ var el = $(id); return el ? el.value.trim() : ""; }
+function chips(name){
+  return $$('[data-chips="'+name+'"] input:checked').map(function(i){ return i.value; });
+}
+function radio(name){
+  var el = document.querySelector('[data-radios="'+name+'"] input:checked');
+  return el ? el.value : "";
+}
+
+/* ============ CRIPTOGRAFIA PONTA A PONTA (Fase 1 — auditoria 09/12/2026) ============
+   A ficha é cifrada no navegador do paciente ANTES de virar código/arquivo:
+   - chave AES-GCM 256 aleatória por ficha cifra o JSON;
+   - a chave AES é embrulhada com a chave PÚBLICA RSA-OAEP do profissional;
+   - só a chave PRIVADA (fora do repo, fora do site) descriptografa.
+   A chave pública pode ficar no repo público sem problema: ela só cifra.
+   Fingerprint SHA-256 da chave pública (SPKI): 831940662e42accad53b7c422b44e5ae01d72ab1e54c2a3fa3684652eeb1bdc4 */
+var MAPA_PUBLIC_JWK = {"kty": "RSA", "n": "o3obUuDIbzrFmQQVB2sZL_S16Q5Khlg4BKMQvhwNxr_h3xQaGwUnzK6rNJ6OWe4BIZo8Sfr1s0KAegR5buq0wvEQnQ_JjkqQD4nYA71yQkoS3N5Kedi3owEQKzDccP32Y7WIzyexHk7LGcHi8GFmxiKRgA09vfNbEqg02tWKOIPm7Y4I-8fSnD8lr8NgH6V6vLkum09N3wzvdc-33fUDioY4iG8UqIjE1bztt15Iz-rgkaAFm9HqLIw2wVbm1tCqEEtMgKBBmoKeBwEHsod-X1R7vcLk-MtVIP0mEtqALc7a4dWeTiKB-hLyC4cdZSEonMGBS4oT-JRU09zdfKrNCQ", "e": "AQAB"};
+var MAPA_KEY_FINGERPRINT = "831940662e42accad53b7c422b44e5ae01d72ab1e54c2a3fa3684652eeb1bdc4";
+var MAPA_RSA_ALG = { name: "RSA-OAEP", hash: "SHA-256" };
+var proPrivateKey = null;
+function b64uEncode(buf){
+  var bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
+  var s = "";
+  for(var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64uDecode(str){
+  str = String(str).replace(/-/g, "+").replace(/_/g, "/");
+  while(str.length % 4) str += "=";
+  var bin = atob(str);
+  var bytes = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+function utf8Encode(s){ return new TextEncoder().encode(s); }
+function utf8Decode(buf){ return new TextDecoder().decode(buf); }
+async function getPublicKey(){
+  return crypto.subtle.importKey("jwk", MAPA_PUBLIC_JWK, MAPA_RSA_ALG, false, ["encrypt"]);
+}
+async function encryptFicha(obj){
+  if(!window.crypto || !crypto.subtle) throw new Error("crypto-indisponivel");
+  var aesKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  var data = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, aesKey, utf8Encode(JSON.stringify(obj)));
+  var rawAes = await crypto.subtle.exportKey("raw", aesKey);
+  var pub = await getPublicKey();
+  var wrapped = await crypto.subtle.encrypt(MAPA_RSA_ALG, pub, rawAes);
+  var env = { v: 3, codigo: obj.codigo || codigoAtual, k: b64uEncode(wrapped), iv: b64uEncode(iv), data: b64uEncode(data) };
+  return "MAPA2." + b64uEncode(utf8Encode(JSON.stringify(env)));
+}
+async function decryptFichaCode(codeStr){
+  if(!proPrivateKey) throw new Error("chave-privada-ausente");
+  var env;
+  try { env = JSON.parse(utf8Decode(b64uDecode(codeStr.slice(6)))); }
+  catch(e) { var err = new Error("codigo-incompleto"); err.codigoIncompleto = true; throw err; }
+  if(!env || env.v !== 3 || !env.k || !env.iv || !env.data) throw new Error("formato-invalido");
+  var rawAes = await crypto.subtle.decrypt(MAPA_RSA_ALG, proPrivateKey, b64uDecode(env.k));
+  var aesKey = await crypto.subtle.importKey("raw", rawAes, { name: "AES-GCM" }, false, ["decrypt"]);
+  var plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(b64uDecode(env.iv)) }, aesKey, b64uDecode(env.data));
+  return JSON.parse(utf8Decode(plain));
+}
+function pemToDer(pem){
+  var b64 = String(pem).replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s+/g, "");
+  if(!b64) throw new Error("pem-invalido");
+  return b64uDecode(b64);
+}
+async function loadPrivateKeyText(texto){
+  if(!window.crypto || !crypto.subtle) throw new Error("crypto-indisponivel");
+  var txt = String(texto || "").trim();
+  var key;
+  if(txt.charAt(0) === "{") {
+    var jwk = JSON.parse(txt);
+    key = await crypto.subtle.importKey("jwk", jwk, MAPA_RSA_ALG, false, ["decrypt"]);
+  } else {
+    key = await crypto.subtle.importKey("pkcs8", pemToDer(txt), MAPA_RSA_ALG, false, ["decrypt"]);
+  }
+  proPrivateKey = key;
+  return key;
+}
+
+
+/* ============ MAPA DE CALOR (desenho sobre as fotos) ============ */
+function drawHeat(ctx, strokes, W, H){
+  ctx.clearRect(0,0,W,H);
+  ctx.globalCompositeOperation = "lighter";
+  strokes.forEach(function(st){
+    var op = (st.opacity == null ? 1 : st.opacity);
+    st.pts.forEach(function(p){
+      var r = st.size * (W/400) * 1.6;
+      var g = ctx.createRadialGradient(p.x*W, p.y*H, 0, p.x*W, p.y*H, r);
+      g.addColorStop(0, "rgba(229,57,53," + (0.16*op) + ")");
+      g.addColorStop(0.45, "rgba(255,110,40," + (0.12*op) + ")");
+      g.addColorStop(0.75, "rgba(255,190,50," + (0.07*op) + ")");
+      g.addColorStop(1, "rgba(255,190,50,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x*W, p.y*H, r, 0, Math.PI*2); ctx.fill();
+    });
+  });
+  ctx.globalCompositeOperation = "source-over";
+}
+
+/* ============ PHOTOS ============ */
+var PHOTO_SLOTS = [
+  { key:"frente",  label:"Foto de frente",  sub:"corpo inteiro, de frente" },
+  { key:"costas",  label:"Foto de costas",  sub:"corpo inteiro, de costas" },
+  { key:"latDir",  label:"Foto lateral — lado direito", sub:"perfil direito" },
+  { key:"latEsq",  label:"Foto lateral — lado esquerdo", sub:"perfil esquerdo" }
+];
+var photos = {}; /* key -> {img: dataURL, strokes:[], pins:[{x,y}]} relative coords */
+var photoGrid = $("photoGrid");
+PHOTO_SLOTS.forEach(function(slot){
+  var wrap = document.createElement("div");
+  wrap.className = "photo-slot";
+  wrap.innerHTML =
+    '<header><strong>'+slot.label+'</strong><span>'+slot.sub+'</span></header>' +
+    '<label class="photo-drop" id="drop_'+slot.key+'">' +
+      '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>' +
+      'Toque para enviar a foto<small>câmera ou galeria do celular</small>' +
+      '<input type="file" accept="image/*" id="file_'+slot.key+'" style="display:none;" />' +
+    '</label>' +
+    '<div class="photo-view" id="view_'+slot.key+'" style="display:none;"><img id="img_'+slot.key+'" alt="'+slot.label+'" /><canvas id="cv_'+slot.key+'" width="800" height="1000"></canvas></div>' +
+    '<div class="photo-actions" id="act_'+slot.key+'">' +
+      '<button type="button" class="save" data-photo-save="'+slot.key+'">Salvar marcações</button>' +
+      '<button type="button" data-photo-clear="'+slot.key+'">Limpar marcações</button>' +
+      '<button type="button" data-photo-remove="'+slot.key+'">Trocar foto</button>' +
+    '</div>' +
+    '<div class="photo-status" id="status_'+slot.key+'"></div>';
+  photoGrid.appendChild(wrap);
+  $("file_"+slot.key).addEventListener("change", function(){
+    var f = this.files && this.files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      downscale(reader.result, 900, function(dataUrl){
+        photos[slot.key] = { img: dataUrl, strokes: [], pins: [], saved: false, savedImg: null };
+        showPhoto(slot.key);
+      });
+    };
+    reader.readAsDataURL(f);
+  });
+});
+function downscale(dataUrl, maxW, cb){
+  var img = new Image();
+  img.onload = function(){
+    var scale = Math.min(1, maxW / img.naturalWidth);
+    var c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    cb(c.toDataURL("image/jpeg", 0.82));
+  };
+  img.src = dataUrl;
+}
+function showPhoto(key){
+  var p = photos[key];
+  $("drop_"+key).style.display = "none";
+  var view = $("view_"+key), img = $("img_"+key), cv = $("cv_"+key);
+  view.style.display = "";
+  img.src = p.img;
+  img.onload = function(){
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    drawPhotoCanvas(key);
+  };
+  $("act_"+key).classList.add("show");
+  updatePhotoStatus(key);
+}
+function drawPhotoCanvas(key){
+  var p = photos[key]; if(!p) return;
+  var cv = $("cv_"+key), ctx = cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  drawHeat(ctx, p.strokes, cv.width, cv.height);
+  p.pins.forEach(function(pin, i){
+    var x = pin.x * cv.width, y = pin.y * cv.height, r = cv.width * 0.022 + 6;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+    ctx.fillStyle = "#D9481F"; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(i+1), x, y+1);
+  });
+}
+/* Ferramentas integradas às fotos */
+var photoState = { tool: "pin" };
+function updateBrushPreview(){
+  var size = +$("photoBrushSize").value;
+  var op = +$("photoBrushOpacity").value;
+  $("photoBrushOpacityVal").textContent = op + "%";
+  var c = $("brushPreviewCircle");
+  c.style.width = size + "px"; c.style.height = size + "px";
+  c.style.background = "rgba(217,72,31," + (0.45 * op/100) + ")";
+  c.style.borderColor = "rgba(217,72,31," + Math.max(0.25, op/100) + ")";
+}
+$("photoBrushSize").addEventListener("input", updateBrushPreview);
+$("photoBrushOpacity").addEventListener("input", updateBrushPreview);
+updateBrushPreview();
+$$(".tool-btn[data-ptool]").forEach(function(b){
+  b.addEventListener("click", function(){
+    photoState.tool = b.dataset.ptool;
+    $$(".tool-btn[data-ptool]").forEach(function(x){ x.classList.toggle("on", x === b); });
+  });
+});
+function updatePhotoStatus(key){
+  var p = photos[key], el = $("status_"+key);
+  if(!el) return;
+  if(!p){ el.className = "photo-status"; el.textContent = ""; return; }
+  el.classList.add("show");
+  if(p.saved){
+    el.classList.add("saved");
+    el.textContent = "✓ Marcações salvas e registradas nesta foto.";
+  } else {
+    el.classList.remove("saved");
+    el.textContent = (p.pins.length || p.strokes.length)
+      ? "Marcações ainda não salvas — toque em “Salvar marcações” para gravar os desenhos na imagem."
+      : "Marque os pontos da dor sobre a foto e depois toque em “Salvar marcações”.";
+  }
+}
+function touchPhoto(key){
+  var p = photos[key]; if(!p) return;
+  if(p.saved) p.saved = false;
+  updatePhotoStatus(key);
+}
+PHOTO_SLOTS.forEach(function(slot){
+  setTimeout(function(){
+    var cv = $("cv_"+slot.key);
+    var viewEl = $("view_"+slot.key);
+    var cursor = document.createElement("div");
+    cursor.className = "brush-cursor";
+    viewEl.appendChild(cursor);
+    function showCursor(pt){
+      if(photoState.tool === "pin"){ cursor.style.display = "none"; return; }
+      var d = +$("photoBrushSize").value * 2;
+      cursor.style.width = d + "px"; cursor.style.height = d + "px";
+      cursor.style.left = (pt.x * 100) + "%"; cursor.style.top = (pt.y * 100) + "%";
+      var op = photoState.tool === "brush" ? (+$("photoBrushOpacity").value)/100 : 0.6;
+      cursor.style.background = "rgba(217,72,31," + (0.30 * op) + ")";
+      cursor.style.borderColor = "rgba(217,72,31," + Math.max(0.3, op) + ")";
+      cursor.style.display = "block";
+    }
+    function hideCursor(){ cursor.style.display = "none"; }
+    var drawingP = false, stroke = null, dragPin = null;
+    function pos(e){
+      var r = cv.getBoundingClientRect();
+      return { x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height };
+    }
+    cv.addEventListener("pointerdown", function(e){
+      var p = photos[slot.key]; if(!p) return;
+      e.preventDefault();
+      var pt = pos(e);
+      showCursor(pt);
+      if(photoState.tool === "pin"){
+        dragPin = null;
+        for(var i=0;i<p.pins.length;i++){
+          if(Math.hypot(p.pins[i].x-pt.x, p.pins[i].y-pt.y) < 0.055){ dragPin = p.pins[i]; break; }
+        }
+        if(dragPin){ cv.setPointerCapture(e.pointerId); }
+        else { p.pins.push(pt); touchPhoto(slot.key); }
+      } else if(photoState.tool === "brush"){
+        drawingP = true; stroke = { size: +$("photoBrushSize").value * 1.6, opacity: (+$("photoBrushOpacity").value)/100, pts:[pt] };
+        p.strokes.push(stroke);
+        cv.setPointerCapture(e.pointerId);
+        touchPhoto(slot.key);
+      } else if(photoState.tool === "eraser"){
+        p.pins = p.pins.filter(function(q){ return Math.hypot(q.x-pt.x, q.y-pt.y) > 0.06; });
+        p.strokes = p.strokes.filter(function(st){ return !st.pts.some(function(q){ return Math.hypot(q.x-pt.x, q.y-pt.y) < 0.06; }); });
+        touchPhoto(slot.key);
+      }
+      drawPhotoCanvas(slot.key);
+    });
+    cv.addEventListener("pointermove", function(e){
+      showCursor(pos(e));
+      if(dragPin){
+        var pt = pos(e);
+        dragPin.x = Math.max(0, Math.min(1, pt.x));
+        dragPin.y = Math.max(0, Math.min(1, pt.y));
+        touchPhoto(slot.key);
+        drawPhotoCanvas(slot.key);
+        return;
+      }
+      if(!drawingP || !stroke) return;
+      stroke.pts.push(pos(e));
+      drawPhotoCanvas(slot.key);
+    });
+    ["pointerup","pointercancel"].forEach(function(ev){ cv.addEventListener(ev, function(){ drawingP = false; stroke = null; dragPin = null; }); });
+    cv.addEventListener("pointerleave", hideCursor);
+  }, 0);
+});
+document.addEventListener("click", function(e){
+  var sav = e.target.closest("[data-photo-save]");
+  if(sav){
+    var skey = sav.dataset.photoSave;
+    var sp = photos[skey];
+    if(sp){
+      sav.textContent = "Salvando…";
+      photoComposite(skey, function(url){
+        if(url){ sp.savedImg = url; sp.saved = true; }
+        sav.textContent = "Salvar marcações";
+        updatePhotoStatus(skey);
+      });
+    }
+  }
+  var clr = e.target.closest("[data-photo-clear]");
+  if(clr){
+    var p = photos[clr.dataset.photoClear];
+    if(p){ p.strokes = []; p.pins = []; p.savedImg = null; touchPhoto(clr.dataset.photoClear); drawPhotoCanvas(clr.dataset.photoClear); }
+  }
+  var rem = e.target.closest("[data-photo-remove]");
+  if(rem){
+    var key = rem.dataset.photoRemove;
+    delete photos[key];
+    $("view_"+key).style.display = "none";
+    $("act_"+key).classList.remove("show");
+    $("drop_"+key).style.display = "";
+    $("file_"+key).value = "";
+    updatePhotoStatus(key);
+  }
+});
+
+/* ============ CÓDIGO DA FICHA — 10 caracteres alfanuméricos + especiais ============ */
+function gerarCodigoProtocolo(){
+  var letras = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
+  var numeros = "23456789";
+  var especiais = "!@#$%&*?";
+  var todos = letras + numeros + especiais;
+  function sorteia(conjunto){
+    if(window.crypto && window.crypto.getRandomValues){
+      var buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return conjunto[buf[0] % conjunto.length];
+    }
+    return conjunto[Math.floor(Math.random() * conjunto.length)];
+  }
+  /* garante ao menos 1 letra, 1 número e 1 caractere especial */
+  var chars = [sorteia(letras), sorteia(numeros), sorteia(especiais)];
+  while(chars.length < 10) chars.push(sorteia(todos));
+  /* embaralha */
+  for(var i = chars.length - 1; i > 0; i--){
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = chars[i]; chars[i] = chars[j]; chars[j] = t;
+  }
+  return chars.join("");
+}
+var codigoAtual = gerarCodigoProtocolo();
+
+/* ============ FICHA: COLETA ============ */
+function buildFicha(){
+  var ficha = {
+    app: "MAPA", versao: 3,
+    codigo: codigoAtual,
+    enviadoEm: new Date().toISOString(),
+    paciente: {
+      nome: val("f_nome"), whatsapp: val("f_whats"), idade: val("f_idade"),
+      sexo: val("f_sexo"), profissao: val("f_profissao"), cidade: val("f_cidade"),
+      objetivo: val("f_objetivo")
+    },
+    dor: {
+      queixa: val("d_queixa"), tempo: val("d_tempo"), inicio: val("d_inicio"),
+      intensidade: +$("d_intensidade").value,
+      tipo: chips("d_tipo"), frequencia: radio("d_frequencia"),
+      irradia: radio("d_irradia"), irradiaOnde: val("d_irradia_onde"),
+      piora: chips("d_piora"), melhora: chips("d_melhora"),
+      tratamentos: chips("d_tratamentos"), exames: val("d_exames"),
+      historico: val("d_historico"), saude: val("d_saude")
+    },
+    mapa: { alfinetes: [], calor: { front: [], back: [], side: [] } },
+    fotos: {},
+    psicossocial: {
+      sono: radio("p_sono"), horasSono: radio("p_horas_sono"),
+      estresse: +$("p_estresse").value, medoMovimento: radio("p_medo"),
+      impacto: radio("p_impacto"), humor: radio("p_humor"),
+      expectativa: radio("p_expectativa"), contexto: val("p_contexto")
+    },
+    postura: {
+      trabalho: radio("t_trabalho"), horasSentado: radio("t_sentado"),
+      tela: radio("t_tela"), pausas: radio("t_pausas"), dormir: radio("t_dormir"),
+      atividade: radio("t_atividade"), atividades: val("t_atividades"),
+      habitos: chips("t_habitos")
+    }
+  };
+  Object.keys(photos).forEach(function(k){
+    ficha.fotos[k] = { img: photos[k].img, strokes: photos[k].strokes, pins: photos[k].pins, imgFinal: photos[k].savedImg || null, marcacoesSalvas: !!photos[k].saved };
+  });
+  return ficha;
+}
+function lista(arr){ return arr && arr.length ? arr.join("; ") : "—"; }
+function linha(rotulo, valor){ return rotulo + ": " + (valor ? valor : "—"); }
+function fichaTexto(f){
+  var L = [];
+  L.push("FICHA M.A.P.A. — AVALIAÇÃO DE MOVIMENTO E POSTURA");
+  if(f.codigo) L.push("Código da ficha: " + f.codigo);
+  L.push("Preenchida em: " + new Date(f.enviadoEm).toLocaleString("pt-BR"));
+  L.push("");
+  L.push("== DADOS DO PACIENTE ==");
+  L.push(linha("Nome", f.paciente.nome));
+  L.push(linha("WhatsApp", f.paciente.whatsapp));
+  L.push(linha("Idade", f.paciente.idade) + "   " + linha("Sexo", f.paciente.sexo));
+  L.push(linha("Profissão", f.paciente.profissao));
+  L.push(linha("Cidade", f.paciente.cidade));
+  L.push(linha("Objetivo", f.paciente.objetivo));
+  L.push("");
+  L.push("== DESCRIÇÃO E HISTÓRIA DA DOR ==");
+  L.push(linha("Queixa principal", f.dor.queixa));
+  L.push(linha("Há quanto tempo", f.dor.tempo));
+  L.push(linha("Como começou", f.dor.inicio));
+  L.push("Intensidade hoje: " + f.dor.intensidade + "/10");
+  L.push(linha("Tipo de dor", lista(f.dor.tipo)));
+  L.push(linha("Frequência", f.dor.frequencia));
+  L.push(linha("Irradiação", f.dor.irradia + (f.dor.irradiaOnde ? " — " + f.dor.irradiaOnde : "")));
+  L.push(linha("Piora com", lista(f.dor.piora)));
+  L.push(linha("Melhora com", lista(f.dor.melhora)));
+  L.push(linha("Tratamentos anteriores", lista(f.dor.tratamentos)));
+  L.push(linha("Exames", f.dor.exames));
+  L.push(linha("Remédios / cirurgias / lesões", f.dor.historico));
+  L.push(linha("Outras condições de saúde", f.dor.saude));
+  L.push("");
+  L.push("== FOTOS E MARCAÇÕES ==");
+  var nomesFotos = Object.keys(f.fotos).map(function(k){
+    return {frente:"Frente", costas:"Costas", latDir:"Lateral direita", latEsq:"Lateral esquerda"}[k] || k;
+  });
+  L.push("Fotos enviadas: " + (nomesFotos.length ? nomesFotos.join(", ") : "nenhuma"));
+  var marcadas = Object.keys(f.fotos).filter(function(k){ return (f.fotos[k].pins && f.fotos[k].pins.length) || (f.fotos[k].strokes && f.fotos[k].strokes.length); });
+  L.push("Fotos com pontos ou áreas de dor marcados pelo paciente: " + marcadas.length);
+  var salvas = Object.keys(f.fotos).filter(function(k){ return f.fotos[k].imgFinal; }).length;
+  if(salvas) L.push("Fotos com marcações salvas e gravadas na imagem: " + salvas);
+  L.push("");
+  L.push("== PSICOFÍSICO E SOCIAL ==");
+  L.push(linha("Sono", f.psicossocial.sono));
+  L.push(linha("Horas de sono", f.psicossocial.horasSono));
+  L.push("Estresse: " + f.psicossocial.estresse + "/10");
+  L.push(linha("Medo de movimento", f.psicossocial.medoMovimento));
+  L.push(linha("Impacto da dor na vida", f.psicossocial.impacto));
+  L.push(linha("Humor", f.psicossocial.humor));
+  L.push(linha("Expectativa de melhora", f.psicossocial.expectativa));
+  L.push(linha("Contexto", f.psicossocial.contexto));
+  L.push("");
+  L.push("== PADRÕES POSTURAIS DO DIA A DIA ==");
+  L.push(linha("Trabalho", f.postura.trabalho));
+  L.push(linha("Horas sentado/dia", f.postura.horasSentado));
+  L.push(linha("Tempo de tela (cabeça baixa)", f.postura.tela));
+  L.push(linha("Pausas durante o dia", f.postura.pausas));
+  L.push(linha("Posição de dormir", f.postura.dormir));
+  L.push(linha("Atividade física", f.postura.atividade));
+  L.push(linha("Atividades praticadas", f.postura.atividades));
+  L.push(linha("Hábitos posturais", lista(f.postura.habitos)));
+  return L.join("\n");
+}
+function renderReview(){
+  $("reviewBox").textContent = fichaTexto(buildFicha());
+}
+
+/* ============ CODIFICAÇÃO DA FICHA ============ */
+function encodeFicha(obj){
+  return "MAPA1." + btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+}
+/* O código de 10 caracteres é só o identificador (protocolo) da ficha:
+   ele não carrega respostas nem fotos, por isso nunca abre a ficha sozinho.
+   Quem abre a ficha é o código completo (MAPA1.…) ou o arquivo .mapa. */
+function ehSoCodigoCurto(texto){
+  var t = (texto || "").trim();
+  if(!t || t.length > 20) return false;
+  if(t.indexOf("MAPA1") >= 0 || t.indexOf("{") >= 0) return false;
+  /* 10 caracteres do padrão do protocolo (letras, números e símbolos), com ou sem espaços */
+  return /^[A-Za-z0-9!@#$%&*?]{10}$/.test(t.replace(/\s+/g, ""));
+}
+function extrairCodigoCompleto(texto){
+  /* Aceita o código puro, o código quebrado em linhas pelo WhatsApp e a
+     mensagem inteira colada pelo paciente (encontra o MAPA1.… dentro dela). */
+  var t = String(texto || "").replace(/^\uFEFF/, "");
+  /* continuações só entram se forem trechos longos (linhas quebradas na cópia),
+     para um texto curto depois do código não corromper a leitura */
+  var m = t.match(/MAPA[12]\.[A-Za-z0-9+/=_-]+(?:\s*[A-Za-z0-9+/=_-]{20,})*/);
+  if(m) return m[0].replace(/\s+/g, "");
+  return t.trim();
+}
+async function decodeFicha(raw){
+  var code = extrairCodigoCompleto(raw);
+  if(code.indexOf("MAPA2.") === 0){
+    var ficha = await decryptFichaCode(code);
+    return ficha;
+  }
+  if(code.indexOf("MAPA1.") === 0){
+    var payload = code.slice(6).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+    while(payload.length % 4) payload += "=";
+    try {
+      var legado = JSON.parse(decodeURIComponent(escape(atob(payload))));
+      legado._semCriptografia = true;
+      return legado;
+    } catch(e){
+      var err = new Error("codigo-incompleto");
+      err.codigoIncompleto = true;
+      throw err;
+    }
+  }
+  /* arquivo .mapa ou JSON colado como texto */
+  var parsed = JSON.parse(code);
+  if(parsed && typeof parsed === "object" && parsed.v === 3 && parsed.k){
+    /* envelope cifrado salvo como JSON: recifra o caminho via MAPA2 */
+    if(!proPrivateKey) throw new Error("chave-privada-ausente");
+    var rawAes2 = await crypto.subtle.decrypt(MAPA_RSA_ALG, proPrivateKey, b64uDecode(parsed.k));
+    var aesKey2 = await crypto.subtle.importKey("raw", rawAes2, { name: "AES-GCM" }, false, ["decrypt"]);
+    var plain2 = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(b64uDecode(parsed.iv)) }, aesKey2, b64uDecode(parsed.data));
+    return JSON.parse(utf8Decode(plain2));
+  }
+  if(parsed && parsed.paciente) parsed._semCriptografia = true;
+  return parsed;
+}
+function downloadBlob(blob, filename){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+function nomeArquivo(f){
+  var n = (f.paciente.nome || "paciente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").toLowerCase();
+  return "ficha-mapa-" + n + ".mapa";
+}
+
+/* ============ EXPORTAR IMAGENS DO MAPA / FOTOS ============ */
+function photoComposite(key, cb){
+  var p = photos[key]; if(!p) return cb(null);
+  var img = new Image();
+  img.onload = function(){
+    var c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    var ctx = c.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    drawHeat(ctx, p.strokes, c.width, c.height);
+    p.pins.forEach(function(pin, i){
+      var x = pin.x*c.width, y = pin.y*c.height, r = c.width*0.022 + 6;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+      ctx.fillStyle = "#D9481F"; ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(i+1), x, y+1);
+    });
+    cb(c.toDataURL("image/jpeg", 0.85));
+  };
+  img.onerror = function(){ cb(null); };
+  img.src = p.img;
+}
+
+/* ============ PDF (paciente) ============ */
+function gerarPdfFicha(f, cb){
+  if(!window.jspdf || !window.jspdf.jsPDF){ cb(false); return; }
+  try {
+    var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
+    var W = 210, M = 16, y = 18;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(17);
+    doc.setTextColor(14,124,116);
+    doc.text("Ficha M.A.P.A. — Avaliação de Movimento e Postura", M, y); y += 7;
+    doc.setFontSize(10.5); doc.setFont("helvetica", "normal"); doc.setTextColor(60,60,60);
+    var lines = doc.splitTextToSize(fichaTexto(f), W - M*2);
+    lines.forEach(function(ln){
+      if(y > 282){ doc.addPage(); y = 18; }
+      doc.text(ln, M, y); y += 5.2;
+    });
+    var keys = Object.keys(f.fotos);
+    function nextPhoto(i){
+      if(i >= keys.length){ doc.save(nomeArquivo(f).replace(".mapa",".pdf")); cb(true); return; }
+      var key = keys[i];
+      var saved = photos[key];
+      if(!saved){ return nextPhoto(i+1); }
+      var comFoto = function(dataUrl){
+        if(dataUrl){
+          doc.addPage();
+          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
+          doc.text("Foto — " + ({frente:"Frente",costas:"Costas",latDir:"Lateral direita",latEsq:"Lateral esquerda"})[key], M, 18);
+          var img2 = new Image();
+          img2.onload = function(){
+            var w = 150, h = w * img2.naturalHeight / img2.naturalWidth;
+            if(h > 250){ h = 250; w = h * img2.naturalWidth / img2.naturalHeight; }
+            doc.addImage(dataUrl, "JPEG", (W-w)/2, 26, w, h);
+            nextPhoto(i+1);
+          };
+          img2.src = dataUrl;
+        } else nextPhoto(i+1);
+      };
+      if(saved.savedImg) comFoto(saved.savedImg);
+      else photoComposite(key, comFoto);
+    }
+    nextPhoto(0);
+  } catch(e){ cb(false); }
+}
+
+/* ============ ENVIO (paciente) ============ */
+var fichaAtual = null;
+$("sendBtn").addEventListener("click", function(){
+  var msg = $("sendMsg");
+  msg.className = "form-msg";
+  if(!$("f_nome").value.trim()){
+    msg.classList.add("err");
+    msg.textContent = "Falta o seu nome — volte à etapa 1 para preencher.";
+    goStep(1); return;
+  }
+  if(!$("consentBox").checked){
+    msg.classList.add("err");
+    msg.textContent = "Marque a autorização acima para gerar a sua ficha.";
+    return;
+  }
+  fichaAtual = buildFicha();
+  var codigoCifradoAtual = "";
+  /* versão leve das fotos para o código copiável: reduz a foto original E a foto
+     com as marcações gravadas — sem isso o código ficava gigante, era truncado
+     no envio e a foto chegava quebrada (fundo escuro) ao profissional */
+  var leve = JSON.parse(JSON.stringify(fichaAtual));
+  var keys = Object.keys(leve.fotos);
+  var done = 0;
+  async function finish(){
+    try {
+      codigoCifradoAtual = await encryptFicha(leve);
+    } catch(e){
+      msg.classList.add("err");
+      msg.textContent = "Não consegui criptografar a ficha neste navegador (a criptografia precisa de uma conexão segura — abra pelo link https do M.A.P.A.). Tente de novo pelo link, não pelo arquivo baixado.";
+      return;
+    }
+    window.__codigoCifradoAtual = codigoCifradoAtual;
+    $("protocolCode").textContent = fichaAtual.codigo || codigoAtual;
+    $("fichaCode").value = codigoCifradoAtual;
+    $("fichaOut").style.display = "";
+    msg.classList.add("ok");
+    msg.textContent = "Avaliação registrada e criptografada! O código de 10 caracteres acima é só a identificação da ficha — ele sozinho não abre sua avaliação. Envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código cifrado junto. Só o profissional, com a chave dele, consegue abrir.";
+    $("fichaOut").scrollIntoView({ behavior:"smooth", block:"center" });
+  }
+  if(!keys.length) return finish();
+  keys.forEach(function(k){
+    var foto = leve.fotos[k];
+    var fonte = foto.imgFinal || foto.img;
+    downscale(fonte, 480, function(small){
+      if(foto.imgFinal){
+        /* a imagem com as marcações gravadas passa a ser a foto da ficha leve:
+           o profissional vê a foto real já com os marcadores, em um único arquivo de imagem */
+        foto.img = small;
+        foto.imgFinal = small;
+      } else {
+        foto.img = small;
+      }
+      if(++done === keys.length) finish();
+    });
+  });
+});
+$("dlFichaBtn").addEventListener("click", function(){
+  if(!fichaAtual || !window.__codigoCifradoAtual) return;
+  downloadBlob(new Blob([window.__codigoCifradoAtual], {type:"text/plain"}), nomeArquivo(fichaAtual));
+});
+$("copyCodeBtn").addEventListener("click", function(){
+  var ta = $("fichaCode");
+  ta.select(); ta.setSelectionRange(0, ta.value.length);
+  function ok(){ $("copyCodeBtn").textContent = "Código completo copiado ✓"; setTimeout(function(){ $("copyCodeBtn").textContent = "Copiar só o código completo da ficha"; }, 2500); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(ta.value).then(ok, function(){ document.execCommand("copy"); ok(); });
+  } else { document.execCommand("copy"); ok(); }
+});
+$("copyShareMsgBtn").addEventListener("click", function(){
+  if(!fichaAtual) return;
+  var btn = $("copyShareMsgBtn");
+  var textoMsg =
+    "Minha ficha M.A.P.A. está pronta.\n" +
+    "Código de identificação (10 caracteres, para conferência): " + (fichaAtual.codigo || codigoAtual) + "\n\n" +
+    "Código completo CIFRADO da ficha (só o profissional consegue abrir, com a chave dele):\n" +
+    (window.__codigoCifradoAtual || $("fichaCode").value);
+  function okMsg(){ btn.textContent = "Mensagem copiada ✓ — agora cole no WhatsApp"; setTimeout(function(){ btn.textContent = "Copiar mensagem completa para o WhatsApp"; }, 3000); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(textoMsg).then(okMsg, function(){
+      var ta = $("fichaCode"); var original = ta.value; ta.value = textoMsg; ta.select(); document.execCommand("copy"); ta.value = original; okMsg();
+    });
+  } else {
+    var ta2 = $("fichaCode"); var original = ta2.value; ta2.value = textoMsg; ta2.select(); document.execCommand("copy"); ta2.value = original; okMsg();
+  }
+});
+$("dlPdfBtn").addEventListener("click", function(){
+  if(!fichaAtual) return;
+  gerarPdfFicha(fichaAtual, function(okPdf){
+    if(!okPdf){
+      downloadBlob(new Blob(["<!doctype html><meta charset='utf-8'><pre style='font-family:sans-serif; white-space:pre-wrap;'>" +
+        fichaTexto(fichaAtual).replace(/</g,"&lt;") + "</pre>"], {type:"text/html"}),
+        nomeArquivo(fichaAtual).replace(".mapa",".html"));
+    }
+  });
+});
+
+/* ============ PAINEL DO PROFISSIONAL ============ */
+var proFicha = null, proView = "front";
+function proMsgShow(text, okFlag){
+  var m = $("proMsg");
+  m.className = "form-msg " + (okFlag ? "ok" : "err");
+  m.textContent = text;
+}
+function drawAnnotCanvas(ctx, strokes, pins, W, H){
+  drawHeat(ctx, strokes || [], W, H);
+  (pins || []).forEach(function(pin, i){
+    var x = (pin.x <= 1 ? pin.x : pin.x/100) * W;
+    var y = (pin.y <= 1 ? pin.y : pin.y/100) * H;
+    var r = W * 0.035 + 5;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+    ctx.fillStyle = "#D9481F"; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(pin.id || (i+1)), x, y+1);
+  });
+}
+function escHtml(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+  });
+}
+function renderProPhotos(){
+  var grid = $("proPhotoGrid"); grid.innerHTML = "";
+  var keys = Object.keys(proFicha.fotos || {});
+  $("proPhotoEmpty").style.display = keys.length ? "none" : "";
+  keys.forEach(function(k){
+    var f = proFicha.fotos[k];
+    var nPins = (f.pins || []).length, nAreas = (f.strokes || []).length;
+    var box = document.createElement("div");
+    box.className = "photo-slot";
+    box.innerHTML = '<header><strong>' + ({frente:"Foto de frente",costas:"Foto de costas",latDir:"Foto lateral — direita",latEsq:"Foto lateral — esquerda"})[k] + '</strong></header>' +
+      '<div class="photo-view" style="margin:0 14px;"><img alt="Foto do paciente — ' + k + '" /><canvas width="800" height="1000" style="display:none;"></canvas></div>' +
+      '<div class="photo-caption">' +
+        (f.imgFinal ? "Foto com as marcações já gravadas na imagem pelo paciente." : "Foto original com os marcadores desenhados por cima.") +
+        ' Pontos marcados: ' + nPins + ' · Áreas pintadas: ' + nAreas + '.' +
+      '</div>';
+    grid.appendChild(box);
+    var view = box.querySelector(".photo-view");
+    var img = box.querySelector("img"), cv = box.querySelector("canvas");
+    /* Ordem de tentativa: 1) imagem com marcações gravadas; 2) foto original.
+       Se a primeira fonte estiver corrompida/truncada, tenta a outra antes de desistir. */
+    var fontes = [];
+    if(f.imgFinal) fontes.push({ src: f.imgFinal, gravada: true });
+    if(f.img && f.img !== f.imgFinal) fontes.push({ src: f.img, gravada: false });
+    if(!fontes.length) fontes.push({ src: f.img || f.imgFinal || "", gravada: !!f.imgFinal });
+    var tentativa = 0;
+    function falhou(){
+      tentativa++;
+      if(tentativa < fontes.length){ carregar(); return; }
+      /* nenhuma fonte carregou: mostra aviso claro em vez de fundo preto com marcadores soltos */
+      view.style.display = "none";
+      var err = document.createElement("div");
+      err.className = "photo-error";
+      err.textContent = "A imagem desta foto não pôde ser exibida (o código pode ter sido copiado incompleto). Os marcadores existem na ficha — peça ao paciente o arquivo .mapa, que traz as fotos completas.";
+      box.insertBefore(err, box.querySelector(".photo-caption"));
+    }
+    function carregar(){
+      var atual = fontes[tentativa];
+      var desenhar = function(){
+        if(!img.naturalWidth){ falhou(); return; }
+        if(atual.gravada){
+          cv.style.display = "none"; /* marcadores já estão gravados na imagem */
+        } else {
+          cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+          cv.style.display = "";
+          var ctx = cv.getContext("2d");
+          ctx.clearRect(0, 0, cv.width, cv.height);
+          drawAnnotCanvas(ctx, f.strokes, f.pins, cv.width, cv.height);
+        }
+      };
+      img.onload = desenhar;
+      img.onerror = falhou;
+      img.src = atual.src;
+      if(img.complete && img.naturalWidth) desenhar();
+    }
+    carregar();
+  });
+}
+function carregarFicha(f){
+  if(!f || !f.paciente || !f.dor) throw new Error("formato inválido");
+  proFicha = f;
+  proView = "front";
+  $("proResult").style.display = "";
+  $("proPatientTitle").textContent = f.paciente.nome || "Paciente";
+  $("proPatientMeta").textContent =
+    [f.paciente.idade ? f.paciente.idade + " anos" : "", f.paciente.sexo, f.paciente.profissao, f.paciente.cidade,
+     f.paciente.whatsapp ? "WhatsApp: " + f.paciente.whatsapp : "",
+     "Ficha preenchida em " + new Date(f.enviadoEm).toLocaleString("pt-BR")].filter(Boolean).join(" · ");
+  if(f.codigo){
+    $("proProtocolWrap").style.display = "";
+    $("proProtocolCode").textContent = f.codigo;
+  } else {
+    $("proProtocolWrap").style.display = "none";
+  }
+  $("proAnswers").textContent = fichaTexto(f);
+  if(f._semCriptografia){
+    proMsgShow("Atenção: esta é uma ficha ANTIGA, enviada sem criptografia (MAPA1). Trate-a como dado já exposto — peça ao paciente uma nova ficha cifrada (MAPA2) quando possível.", false);
+  }
+  renderProPhotos();
+  $("analysisWrap").style.display = "none";
+  $("proReview").value = ""; $("proFinalDx").value = ""; $("proPlan").value = "";
+  proMsgShow("Ficha importada com sucesso. Role para ver as fotos e rodar a análise.", true);
+  $("proResult").scrollIntoView({ behavior:"smooth" });
+}
+$("proImportCodeBtn").addEventListener("click", async function(){
+  var bruto = $("proCodeIn").value;
+  if(!bruto.trim()){
+    proMsgShow("Cole primeiro o código completo cifrado da ficha (MAPA2.…) ou a mensagem completa que o paciente enviou.", false);
+    return;
+  }
+  if(ehSoCodigoCurto(bruto)){
+    proMsgShow("Você colou apenas o código de 10 caracteres (" + bruto.trim() + "). Ele é só o identificador da ficha, para conferência — não contém as respostas nem as fotos, por isso não abre a ficha sozinho. Peça ao paciente o arquivo .mapa ou o código completo cifrado (o código longo que começa com MAPA2.) e cole aqui.", false);
+    return;
+  }
+  if(extrairCodigoCompleto(bruto).indexOf("MAPA2.") === 0 && !proPrivateKey){
+    proMsgShow("Esta ficha está criptografada (MAPA2). Carregue primeiro a sua chave privada (.pem) no campo acima — sem ela, nem o profissional consegue abrir.", false);
+    return;
+  }
+  try {
+    var ficha = await decodeFicha(bruto);
+    carregarFicha(ficha);
+  } catch(e){
+    if(e && e.message === "chave-privada-ausente"){
+      proMsgShow("Esta ficha está criptografada (MAPA2). Carregue primeiro a sua chave privada (.pem) no campo acima — sem ela, nem o profissional consegue abrir.", false);
+    } else if(e && e.codigoIncompleto){
+      proMsgShow("O código completo foi colado incompleto ou quebrado na cópia — parte dele se perdeu no caminho. Peça ao paciente o arquivo .mapa (é a forma mais segura) ou que copie o código completo de novo, sem cortar o final.", false);
+    } else {
+      proMsgShow("Não consegui ler esse conteúdo. Confira se é o código completo cifrado da ficha (começa com MAPA2.), a mensagem completa do paciente ou o conteúdo de um arquivo .mapa.", false);
+    }
+  }
+});
+$("proFileIn").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = async function(){
+    try {
+      var ficha = await decodeFicha(String(reader.result));
+      carregarFicha(ficha);
+    } catch(e){
+      if(e && e.message === "chave-privada-ausente"){
+        proMsgShow("Este arquivo .mapa está criptografado (MAPA2). Carregue primeiro a sua chave privada (.pem) no campo acima.", false);
+      } else {
+        proMsgShow("Não consegui ler esse arquivo. Confira se é a ficha .mapa gerada pela ferramenta — o código de 10 caracteres, sozinho, não é um arquivo de ficha.", false);
+      }
+    }
+  };
+  reader.readAsText(file);
+});
+/* ---- Chave privada do profissional (só em memória, nunca salva) ---- */
+var proKeyIn = $("proKeyIn");
+if(proKeyIn){
+  proKeyIn.addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = async function(){
+      try {
+        await loadPrivateKeyText(String(reader.result));
+        $("keyStatus").textContent = "Chave privada carregada ✓ — só nesta página aberta. Feche a página para descartá-la.";
+        $("keyMsg").className = "form-msg ok";
+        $("keyMsg").textContent = "Chave privada carregada. Agora você consegue abrir fichas cifradas (MAPA2).";
+      } catch(e){
+        $("keyMsg").className = "form-msg err";
+        $("keyMsg").textContent = "Não consegui ler essa chave. Confira se é o arquivo chave-privada-mapa-cyan.pem original.";
+      }
+    };
+    reader.readAsText(file);
+  });
+}
+
+
+/* ============ BIBLIOTECA DE EVIDÊNCIAS (base do motor de IA) ============ */
+/* Documentos de referência do profissional: ficam apenas na memória desta
+   página aberta (sem servidor, nada sai da ferramenta). O motor de IA cruza
+   o conteúdo da ficha com as palavras-chave destes documentos. */
+var refDocs = [
+  { titulo:"Dor lombar inespecífica — manter-se ativo e evitar repouso prolongado",
+    tipo:"Diretriz clínica", fonte:"NICE NG59 · ACP, 2017", interna:true,
+    texto:"Na dor lombar inespecífica sem sinais de alerta, as diretrizes recomendam manter a atividade, evitar repouso prolongado no leito, usar exercício e terapia manual como primeira linha e investigar fatores psicossociais que mantêm a dor. Dor que piora sentado por tempo prolongado e melhora com movimento leve sugere componente mecânico postural.",
+    palavras:["lombar","coluna","sentado","repouso","movimento","postural","ciática","perna"] },
+  { titulo:"Cefaleia tensional e sobrecarga cervical",
+    tipo:"Evidência / revisão", fonte:"Classificação ICHD-3 — International Headache Society, 2018", interna:true,
+    texto:"A cefaleia tensional está associada à tensão e à sensibilidade da musculatura pericraniana e cervical. Sobrecarga postural do pescoço, flexão cervical mantida em telas e estresse aumentam a rigidez cervical. Processos inflamatórios e tensionais na coluna, como a hérnia de disco, podem atuar como fator secundário que aumenta a tensão muscular cervical e desencadeia a cefaleia.",
+    palavras:["cabeça","cefaleia","cervical","pescoço","trapézio","tensão","tela","estresse","hérnia","disco"] },
+  { titulo:"Modelo do medo-evitação e cronificação da dor",
+    tipo:"Estudo / artigo", fonte:"Vlaeyen & Linton, 2000 — modelo fear-avoidance", interna:true,
+    texto:"O medo da dor e a evitação de movimentos (cinesiofobia) levam ao descondicionamento, à incapacidade e à cronificação. Identificar evitação, catastrofização e baixa expectativa de melhora orienta a conduta para exposição gradual ao movimento e educação em dor.",
+    palavras:["medo","evita","evitação","cinesiofobia","parou de treinar","cronificação","expectativa"] },
+  { titulo:"Sono e dor — relação bidirecional",
+    tipo:"Estudo / artigo", fonte:"Finan, Goodin & Smith — Sleep, 2013", interna:true,
+    texto:"Sono ruim e dor se reforçam mutuamente: noites mal dormidas aumentam a sensibilidade à dor no dia seguinte e reduzem a resposta ao tratamento. Sono fragmentado e poucas horas de sono são fatores de sensibilização que devem entrar na leitura do quadro.",
+    palavras:["sono","dorme","dormir","acorda","cansado","noite"] },
+  { titulo:"Controle de quadril e dor no joelho (valgo dinâmico)",
+    tipo:"Evidência / revisão", fonte:"Revisões de biomecânica do membro inferior", interna:true,
+    texto:"Déficit de força e controle do quadril (glúteo médio) está associado ao valgo dinâmico do joelho e à sobrecarga patelofemoral, com piora típica ao agachar, descer escadas e correr. A avaliação deve incluir a cadeia completa quadril, joelho, tornozelo e pé, e não apenas o joelho isolado.",
+    palavras:["joelho","agachar","agachamento","quadril","glúteo","valgo","perna","corrida"] }
+];
+var REF_STOP = ["para","com","que","uma","uns","umas","dos","das","por","pelo","pela","como","mais","muito","quando","onde","isso","esse","essa","este","esta","seu","sua","seus","suas","dor","dores","paciente","deve","devem","ser","são","foi","não","sim","ao","aos","em","no","na","nos","nas","do","da","de","e","o","a","os","as","um","se","já","também","sobre","entre","após","pode","podem","está","estão"];
+function refKeywords(texto, titulo){
+  var freq = {};
+  (titulo + " " + texto).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9à-ÿ ]/gi, " ").split(/\s+/).forEach(function(w){
+      if(w.length >= 4 && REF_STOP.indexOf(w) < 0) freq[w] = (freq[w] || 0) + 1;
+    });
+  return Object.keys(freq).sort(function(a,b){ return freq[b]-freq[a]; }).slice(0, 14);
+}
+function refMsgShow(text, okFlag){
+  var m = $("refMsg");
+  m.className = "form-msg " + (okFlag ? "ok" : "err");
+  m.textContent = text;
+}
+function renderRefList(){
+  var wrap = $("refList"); wrap.innerHTML = "";
+  if(!refDocs.length){
+    wrap.innerHTML = '<div class="empty-note">Nenhum documento na biblioteca. Adicione o primeiro acima.</div>';
+    return;
+  }
+  refDocs.forEach(function(d, idx){
+    var item = document.createElement("div");
+    item.className = "ref-item";
+    item.innerHTML =
+      '<div class="ref-head"><strong></strong>' +
+      '<span class="ref-tag' + (d.interna ? '' : ' user') + '">' + (d.interna ? "Base interna" : "Seu documento") + '</span>' +
+      (d.interna ? '' : '<button type="button" class="del" data-ref-del="' + idx + '" aria-label="Remover documento">✕</button>') +
+      '</div>' +
+      '<div class="ref-meta"></div>' +
+      '<div class="ref-keys"></div>';
+    item.querySelector("strong").textContent = d.titulo;
+    item.querySelector(".ref-meta").textContent = d.tipo + (d.fonte ? " · " + d.fonte : "");
+    item.querySelector(".ref-keys").textContent = "Palavras-chave do cruzamento: " + (d.palavras || []).join(", ");
+    wrap.appendChild(item);
+  });
+}
+$("refFileIn").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    $("refTexto").value = String(reader.result || "").slice(0, 60000);
+    if(!$("refTitulo").value.trim()) $("refTitulo").value = file.name.replace(/\.[^.]+$/, "");
+    refMsgShow("Arquivo carregado no campo de texto. Confira e toque em “Adicionar à biblioteca”.", true);
+  };
+  reader.onerror = function(){ refMsgShow("Não consegui ler esse arquivo. Cole o texto manualmente no campo abaixo do título.", false); };
+  reader.readAsText(file);
+});
+$("refAddBtn").addEventListener("click", function(){
+  var titulo = $("refTitulo").value.trim();
+  var texto = $("refTexto").value.trim();
+  if(!titulo){ refMsgShow("Dê um título ao documento antes de adicionar.", false); $("refTitulo").focus(); return; }
+  if(texto.length < 40){ refMsgShow("Cole um trecho com pelo menos algumas linhas — é dele que o motor de IA tira as palavras-chave e as citações.", false); $("refTexto").focus(); return; }
+  refDocs.push({
+    titulo: titulo, tipo: $("refTipo").value, fonte: $("refFonte").value.trim(),
+    texto: texto.slice(0, 60000), palavras: refKeywords(texto, titulo), interna: false
+  });
+  $("refTitulo").value = ""; $("refFonte").value = ""; $("refTexto").value = ""; $("refFileIn").value = "";
+  renderRefList();
+  refMsgShow("Documento adicionado à biblioteca. Ele já entra no cruzamento da próxima análise.", true);
+});
+document.addEventListener("click", function(e){
+  var del = e.target.closest("[data-ref-del]");
+  if(del){
+    refDocs.splice(+del.dataset.refDel, 1);
+    renderRefList();
+  }
+});
+renderRefList();
+
+/* Cruzamento ficha × biblioteca: devolve as referências mais relevantes */
+function cruzarReferencias(f){
+  var corpus = [
+    f.dor.queixa, lista(f.dor.tipo), f.dor.irradiaOnde, lista(f.dor.piora), lista(f.dor.melhora),
+    f.dor.exames, f.dor.historico, f.postura.trabalho, lista(f.postura.habitos),
+    f.psicossocial.sono, f.psicossocial.medoMovimento, f.psicossocial.contexto, f.paciente.objetivo
+  ].join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  var achados = [];
+  refDocs.forEach(function(d){
+    var pontos = 0, termos = [];
+    (d.palavras || []).forEach(function(p){
+      var pn = p.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      if(pn.length >= 4 && corpus.indexOf(pn) >= 0){ pontos++; termos.push(p); }
+    });
+    if(pontos > 0) achados.push({ doc: d, pontos: pontos, termos: termos });
+  });
+  achados.sort(function(a,b){ return b.pontos - a.pontos; });
+  return achados.slice(0, 3);
+}
+function trechoDaReferencia(d, termos){
+  /* devolve a frase do documento que contém um dos termos encontrados */
+  var frases = (d.texto || "").split(/(?<=[.!?])\s+/);
+  for(var i = 0; i < frases.length; i++){
+    var fl = frases[i].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    for(var j = 0; j < termos.length; j++){
+      var tn = termos[j].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      if(tn.length >= 4 && fl.indexOf(tn) >= 0) return frases[i].trim();
+    }
+  }
+  return (d.texto || "").slice(0, 220).trim();
+}
+
+/* ============ ANÁLISE AUTOMÁTICA ============ */
+function gerarAnalise(f){
+  var L = [];
+  var dor = f.dor, psi = f.psicossocial, pos = f.postura;
+  L.push("PRÉ-DIAGNÓSTICO AUTOMÁTICO — M.A.P.A.");
+  L.push("Hipóteses geradas a partir do questionário, das fotos marcadas e dos padrões relatados. Validar na avaliação presencial.");
+  L.push("");
+  L.push("SÍNTESE DOS SINTOMAS");
+  L.push("• Queixa: " + (dor.queixa || "—"));
+  L.push("• Tempo de evolução: " + (dor.tempo || "—") + " · Início: " + (dor.inicio || "—"));
+  L.push("• Intensidade atual: " + dor.intensidade + "/10 · Frequência: " + (dor.frequencia || "—"));
+  L.push("• Característica da dor: " + lista(dor.tipo));
+  L.push("• Irradiação: " + (dor.irradia || "—") + (dor.irradiaOnde ? " — " + dor.irradiaOnde : ""));
+  var regioes = {};
+  f.mapa.alfinetes.forEach(function(p){
+    if(!regioes[p.regiao] || p.intensidade > regioes[p.regiao]) regioes[p.regiao] = p.intensidade;
+  });
+  var regList = Object.keys(regioes).map(function(r){ return r + " (" + regioes[r] + "/10)"; });
+  L.push("• Regiões de dor (fichas antigas com mapa): " + (regList.length ? regList.join("; ") : "ver os pontos e áreas marcados nas fotos do paciente"));
+  L.push("• Agravantes: " + lista(dor.piora) + " · Alívio: " + lista(dor.melhora));
+  L.push("");
+  L.push("PADRÕES ASSOCIADOS");
+  var padroes = [];
+  if(/sentad/i.test(pos.trabalho) || /6 a 8|Mais de 8/.test(pos.horasSentado || ""))
+    padroes.push("permanência prolongada sentado (" + (pos.horasSentado || "tempo elevado") + "/dia), com pausas: " + (pos.pausas || "—").toLowerCase());
+  if(/em pé/i.test(pos.trabalho)) padroes.push("permanência prolongada em pé no trabalho");
+  if(/dirigindo/i.test(pos.trabalho)) padroes.push("posição sentada dirigindo por longos períodos");
+  if(/esforço|peso/i.test(pos.trabalho)) padroes.push("esforço físico e levantamento de peso na rotina");
+  if(/3 horas/.test(pos.tela || "")) padroes.push("uso prolongado de tela com a cabeça baixa (flexão cervical mantida)");
+  if(padroes.length) padroes.forEach(function(p){ L.push("• Postura/rotina: " + p); });
+  if(psi.sono && /mal|dor atrapalha/i.test(psi.sono)) L.push("• Sono prejudicado: " + psi.sono.toLowerCase() + " (" + (psi.horasSono || "—").toLowerCase() + "/noite) — fator de sensibilização central da dor");
+  if(psi.estresse >= 7) L.push("• Estresse elevado (" + psi.estresse + "/10) — amplificador psicofísico da percepção dolorosa");
+  if(psi.medoMovimento && !/Não evito/.test(psi.medoMovimento)) L.push("• Comportamento de evitação por medo da dor (cinesiofobia): " + psi.medoMovimento.toLowerCase() + " — risco de descondicionamento e cronificação");
+  if(psi.impacto && /bastante|impede/i.test(psi.impacto)) L.push("• Alto impacto funcional: " + psi.impacto.toLowerCase());
+  (pos.habitos || []).forEach(function(h){ L.push("• Hábito postural: " + h.toLowerCase()); });
+  L.push("");
+  L.push("HIPÓTESES — PROVÁVEL CAUSA");
+  var hip = [];
+  var tem = function(txt){ return regList.join(" ").toLowerCase().indexOf(txt) >= 0 || (dor.queixa || "").toLowerCase().indexOf(txt) >= 0; };
+  if(tem("lombar") || tem("glúteo") || tem("coluna"))
+    hip.push("Sobrecarga mecânica da coluna lombar" + (/sentad/i.test(pos.trabalho) || /6 a 8|Mais de 8/.test(pos.horasSentado||"") ? ", associada à permanência prolongada sentado e à rigidez da cadeia posterior/quadril" : "") + " — padrão compatível com dor lombar mecânica postural, com possível participação de glúteo médio e musculatura estabilizadora do quadril.");
+  if(tem("cervical") || tem("pescoço") || tem("cabeça") || tem("trapézio") || tem("escapular"))
+    hip.push("Sobrecarga cervical e cintura escapular" + (/3 horas/.test(pos.tela||"") ? ", associada à flexão cervical mantida pelo uso de telas" : "") + " — compatível com síndrome postural cervical, tensão de trapézio superior e fraqueza de flexores profundos do pescoço; a tensão cervical sustentada pode irradiar para a cabeça (cefaleia tensional).");
+  if(tem("ombro"))
+    hip.push("Disfunção da cintura escapular / complexo do ombro — avaliar controle escapular, manguito rotador e mobilidade torácica na avaliação presencial.");
+  if(tem("joelho"))
+    hip.push("Sobrecarga do joelho" + (dor.piora.indexOf("Agachar") >= 0 ? ", agravada no agachamento" : "") + " — provável componente de déficit de controle de quadril (valgo dinâmico) e/ou sobrecarga patelofemoral; avaliar cadeia completa quadril–joelho–tornozelo.");
+  if(tem("quadril"))
+    hip.push("Disfunção da articulação do quadril / complexo lombo-pélvico — avaliar mobilidade de quadril, força de glúteos e controle lombo-pélvico.");
+  if(tem("tornozelo") || tem("pé") || tem("panturrilha") || tem("perna"))
+    hip.push("Sobrecarga de tornozelo/pé ou cadeia posterior — avaliar mobilidade de tornozelo, apoio plantar e flexibilidade de panturrilha/isquiotibiais.");
+  if(dor.irradia && /Sim/.test(dor.irradia) && (dor.tipo.indexOf("Choque") >= 0 || dor.tipo.indexOf("Formigamento") >= 0 || dor.tipo.indexOf("Dormência") >= 0 || dor.tipo.indexOf("Queimação") >= 0))
+    hip.push("Componente neural associado: dor irradiada com característica neuropática (choque/formigamento/dormência) — investigar envolvimento radicular ou sensibilização neural no exame físico.");
+  if(/Mais de 1 ano|6 meses a 1 ano|3 a 6 meses/.test(dor.tempo || ""))
+    hip.push("Quadro com tempo de evolução prolongado (" + dor.tempo.toLowerCase() + ") — considerar componente de sensibilização e fatores psicossociais na manutenção da dor, não apenas o tecido local.");
+  if(!hip.length)
+    hip.push("Disfunção mecânica regional compatível com os pontos marcados nas fotos — a correlação com a cadeia cinética completa (postura adotada, padrões de movimento e rotina) deve ser confirmada nos testes da avaliação presencial.");
+  hip.push("Leitura pela cadeia cinética (Método M.A.P.A.): o ponto da dor nem sempre é a causa — correlacionar os pontos marcados com os desvios visíveis nas fotos (alinhamento de cabeça, ombros, pelve, joelhos e pés) e com os padrões posturais relatados antes de fechar o diagnóstico.");
+  hip.forEach(function(h, i){ L.push((i+1) + ". " + h); });
+  L.push("");
+  L.push("SINAIS DE ALERTA A VERIFICAR NA AVALIAÇÃO");
+  var alertas = [];
+  if(dor.piora.indexOf("À noite") >= 0) alertas.push("dor que piora à noite — confirmar se acorda o paciente e se há outros sintomas sistêmicos");
+  if(/queda ou acidente/i.test(dor.inicio || "")) alertas.push("início traumático — descartar lesão estrutural");
+  if(dor.tipo.indexOf("Dormência") >= 0 || dor.tipo.indexOf("Formigamento") >= 0) alertas.push("formigamento/dormência relatados — testar força, reflexos e sensibilidade; perda de força progressiva ou alteração de esfíncteres exige encaminhamento médico");
+  if(!alertas.length) alertas.push("nenhum sinal de alerta evidente nas respostas — confirmar verbalmente na anamnese presencial");
+  alertas.forEach(function(a){ L.push("• " + a); });
+  L.push("");
+  L.push("CRUZAMENTO COM A BIBLIOTECA DE EVIDÊNCIAS");
+  var refs = cruzarReferencias(f);
+  if(refs.length){
+    refs.forEach(function(r, i){
+      L.push((i+1) + ". " + r.doc.titulo + " (" + r.doc.tipo + (r.doc.fonte ? " — " + r.doc.fonte : "") + ")");
+      L.push("   Termos do caso encontrados na referência: " + r.termos.join(", ") + ".");
+      L.push("   Trecho de apoio: “" + trechoDaReferencia(r.doc, r.termos) + "”");
+    });
+  } else {
+    L.push("Nenhum documento da biblioteca cruzou com os termos deste caso. Adicione referências com palavras em comum com a queixa (região do corpo, postura, hábitos) para enriquecer o cruzamento.");
+  }
+  L.push("");
+  L.push("TEXTO DO DIAGNÓSTICO PROVÁVEL — ELABORADO PELO MOTOR M.A.P.A.");
+  L.push(textoDiagnosticoIA(f, hip, refs));
+  return L.join("\n");
+}
+
+/* Texto corrido do diagnóstico provável, cruzando ficha + hipóteses + evidências */
+function textoDiagnosticoIA(f, hip, refs){
+  var dor = f.dor, psi = f.psicossocial, pos = f.postura;
+  var partes = [];
+  var abertura = "Paciente " + (f.paciente.idade ? "de " + f.paciente.idade + " anos " : "") +
+    "apresenta " + (dor.queixa ? "“" + dor.queixa + "”" : "queixa de dor") +
+    ", com evolução de " + (dor.tempo ? dor.tempo.toLowerCase() : "tempo não informado") +
+    ", início " + (dor.inicio ? dor.inicio.toLowerCase() : "não informado") +
+    " e intensidade atual de " + dor.intensidade + "/10";
+  if(dor.tipo && dor.tipo.length) abertura += ", de característica " + dor.tipo.join(", ").toLowerCase();
+  if(dor.irradia && /Sim/.test(dor.irradia)) abertura += ", com irradiação" + (dor.irradiaOnde ? " para " + dor.irradiaOnde : "");
+  abertura += ".";
+  partes.push(abertura);
+  if(hip.length){
+    partes.push("A leitura do conjunto — respostas, pontos marcados nas fotos e padrões relatados — aponta como hipótese principal: " +
+      hip[0].charAt(0).toLowerCase() + hip[0].slice(1));
+    if(hip.length > 1) partes.push("Hipóteses associadas a considerar na avaliação presencial: " + hip.slice(1, 3).join(" "));
+  }
+  var contexto = [];
+  if(/sentad/i.test(pos.trabalho) || /6 a 8|Mais de 8/.test(pos.horasSentado || "")) contexto.push("a permanência prolongada sentado (" + (pos.horasSentado || "tempo elevado") + "/dia)");
+  if(/em pé/i.test(pos.trabalho)) contexto.push("a permanência prolongada em pé");
+  if(/3 horas/.test(pos.tela || "")) contexto.push("o uso prolongado de telas com a cabeça baixa");
+  if(psi.sono && /mal|dor atrapalha/i.test(psi.sono)) contexto.push("o sono prejudicado (" + psi.sono.toLowerCase() + ")");
+  if(psi.estresse >= 7) contexto.push("o estresse elevado (" + psi.estresse + "/10)");
+  if(psi.medoMovimento && !/Não evito/.test(psi.medoMovimento)) contexto.push("a evitação de movimentos por medo da dor");
+  if(contexto.length) partes.push("Fatores que sustentam e mantêm o quadro: " + contexto.join("; ") + " — é sobre esse conjunto, e não só sobre o ponto da dor, que a conduta deve atuar (leitura de cadeia cinética do Método M.A.P.A.).");
+  if(refs && refs.length){
+    var cit = refs.map(function(r){ return "“" + r.doc.titulo + "” (" + (r.doc.fonte || r.doc.tipo) + ")"; }).join("; ");
+    partes.push("Esse raciocínio é sustentado pelas referências da biblioteca do profissional que cruzaram com este caso: " + cit + ". Os trechos de apoio estão na seção de cruzamento acima e devem ser conferidos no documento original.");
+  }
+  partes.push("Este texto é um pré-diagnóstico gerado automaticamente a partir das informações fornecidas pelo paciente e das referências depositadas pelo profissional; não substitui o exame físico e deve ser revisado antes de virar o diagnóstico provável final.");
+  return partes.join("\n\n");
+}
+$("runAnalysisBtn").addEventListener("click", function(){
+  if(!proFicha) return;
+  var txt = gerarAnalise(proFicha);
+  $("analysisBox").textContent = txt;
+  $("analysisWrap").style.display = "";
+  if(!$("proReview").value) $("proReview").value = txt;
+  if(!$("proFinalDx").value){
+    var marcador = "TEXTO DO DIAGNÓSTICO PROVÁVEL — ELABORADO PELO MOTOR M.A.P.A.";
+    var posTxt = txt.indexOf(marcador);
+    if(posTxt >= 0) $("proFinalDx").value = txt.slice(posTxt + marcador.length).trim();
+  }
+  $("analysisWrap").scrollIntoView({ behavior:"smooth", block:"center" });
+});
+$("dlLaudoBtn").addEventListener("click", function(){
+  if(!proFicha) return;
+  var f = proFicha;
+  var corpo =
+    "LAUDO M.A.P.A. — DIAGNÓSTICO DE MOVIMENTO E POSTURA\n" +
+    "Paciente: " + (f.paciente.nome || "—") + "\n" +
+    "Data da ficha: " + new Date(f.enviadoEm).toLocaleString("pt-BR") + "\n\n" +
+    fichaTexto(f) + "\n\n" +
+    "== PRÉ-DIAGNÓSTICO AUTOMÁTICO ==\n" + gerarAnalise(f) + "\n\n" +
+    "== REVISÃO DO PROFISSIONAL ==\n" + ($("proReview").value || "—") + "\n\n" +
+    "== DIAGNÓSTICO PROVÁVEL FINAL ==\n" + ($("proFinalDx").value || "—") + "\n\n" +
+    "== CONDUTA PROPOSTA ==\n" + ($("proPlan").value || "—") + "\n\n" +
+    "Profissional responsável: Cyan Lopes — Personal Trainer, especialista em Diagnóstico de Movimento e Biomecânica.";
+  if(window.jspdf && window.jspdf.jsPDF){
+    try {
+      var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
+      var W = 210, M = 16, y = 18;
+      doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.setTextColor(14,124,116);
+      doc.text("Laudo M.A.P.A. — Cyan Lopes", M, y); y += 8;
+      doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(50,50,50);
+      doc.splitTextToSize(corpo, W - M*2).forEach(function(ln){
+        if(y > 282){ doc.addPage(); y = 18; }
+        doc.text(ln, M, y); y += 5.2;
+      });
+      doc.save("laudo-mapa-" + (f.paciente.nome || "paciente").replace(/\s+/g,"-").toLowerCase() + ".pdf");
+      return;
+    } catch(e){ /* cai para o HTML abaixo */ }
+  }
+  downloadBlob(new Blob(["<!doctype html><meta charset='utf-8'><pre style='font-family:sans-serif; white-space:pre-wrap;'>" +
+    corpo.replace(/</g,"&lt;") + "</pre>"], {type:"text/html"}), "laudo-mapa.html");
+});
+
+goStep(1);
+})();

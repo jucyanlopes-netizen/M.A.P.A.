@@ -1,0 +1,14 @@
+# Nunca commitar dados de pacientes ou segredos
+*.mapa
+ficha-*.pdf
+ficha-*.html
+laudo-mapa-*.pdf
+laudo-mapa.html
+*.pem
+*.key
+chave-privada*
+private*.jwk.json
+private*.json
+.env
+.env.*
+.DS_Store
