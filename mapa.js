@@ -841,13 +841,14 @@ function carregarFicha(f){
     $("proProtocolWrap").style.display = "none";
   }
   $("proAnswers").textContent = fichaTexto(f);
-  if(f._semCriptografia){
-    proMsgShow("Atenção: esta é uma ficha ANTIGA, enviada sem criptografia (MAPA1). Trate-a como dado já exposto — peça ao paciente uma nova ficha cifrada (MAPA2) quando possível.", false);
-  }
   renderProPhotos();
   $("analysisWrap").style.display = "none";
   $("proReview").value = ""; $("proFinalDx").value = ""; $("proPlan").value = "";
-  proMsgShow("Ficha importada com sucesso. Role para ver as fotos e rodar a análise.", true);
+  if(f._semCriptografia){
+    proMsgShow("Ficha importada com sucesso. Atenção: esta é uma ficha ANTIGA, enviada sem criptografia (MAPA1). Trate-a como dado já exposto — peça ao paciente uma nova ficha cifrada (MAPA2) quando possível.", false);
+  } else {
+    proMsgShow("Ficha importada com sucesso. Role para ver as fotos e rodar a análise.", true);
+  }
   $("proResult").scrollIntoView({ behavior:"smooth" });
 }
 $("proImportCodeBtn").addEventListener("click", async function(){
