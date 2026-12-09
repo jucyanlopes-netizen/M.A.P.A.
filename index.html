@@ -1,0 +1,1984 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>M.A.P.A. — Avaliação de Movimento e Postura</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+      * { box-sizing: border-box; }
+      :root{
+        --bg:#EDF4F1;
+        --bg-soft:#E3EEE9;
+        --surface:#FFFFFF;
+        --surface-2:#F5FAF8;
+        --ink:#14332F;
+        --ink-2:#41605A;
+        --ink-3:#6E8A83;
+        --line:#CFE0D9;
+        --teal:#0E7C74;
+        --teal-dark:#0A5F59;
+        --teal-soft:#D9EDE7;
+        --teal-softer:#EBF5F1;
+        --pain:#D9481F;
+        --pain-soft:#FDEEE8;
+        --amber:#E8A33D;
+        --radius:18px;
+        --shadow:0 10px 30px rgba(20,51,47,.08);
+      }
+      html{ scroll-behavior:smooth; }
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"Archivo", system-ui, sans-serif;
+        font-size:16px;
+        line-height:1.55;
+        -webkit-font-smoothing:antialiased;
+      }
+      h1,h2,h3{ font-family:"Sora", sans-serif; line-height:1.15; margin:0; }
+      .wrap{ max-width:860px; margin:0 auto; padding:0 18px 40px; }
+
+      /* ---------- Header ---------- */
+      header.hero{
+        background:linear-gradient(160deg, #0E7C74 0%, #0A5F59 78%);
+        color:#fff;
+        padding:30px 0 64px;
+      }
+      .hero .wrap{ padding-bottom:0; }
+      .hero-top{ display:flex; align-items:center; gap:14px; }
+      .hero-mark{
+        width:52px; height:52px; flex:0 0 52px;
+        border:1.5px solid rgba(255,255,255,.55);
+        border-radius:14px;
+        display:grid; place-items:center;
+      }
+      .hero-mark svg{ display:block; }
+      .hero h1{ font-size:clamp(1.7rem, 5vw, 2.4rem); font-weight:800; letter-spacing:.01em; }
+      .hero .sub{ color:#CDEAE2; font-size:.98rem; margin-top:2px; }
+      .hero p.lead{
+        margin:20px 0 0; max-width:56ch;
+        font-size:1.02rem; color:#EAF6F2;
+      }
+      .hero-meta{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+      .hero-meta span{
+        background:rgba(255,255,255,.13);
+        border:1px solid rgba(255,255,255,.25);
+        color:#EAF6F2; font-size:.82rem; font-weight:600;
+        padding:6px 12px; border-radius:999px;
+      }
+
+      /* ---------- Progress ---------- */
+      .progress-card{
+        background:var(--surface);
+        border:1px solid var(--line);
+        border-radius:var(--radius);
+        box-shadow:var(--shadow);
+        margin-top:-38px;
+        padding:16px 18px 14px;
+        position:relative; z-index:2;
+      }
+      .progress-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+      .progress-head strong{ font-family:"Sora",sans-serif; font-size:.95rem; }
+      .progress-head span{ color:var(--ink-3); font-size:.85rem; white-space:nowrap; }
+      .bar{ height:8px; background:var(--teal-softer); border-radius:99px; margin-top:10px; overflow:hidden; }
+      .bar i{ display:block; height:100%; width:14%; background:var(--teal); border-radius:99px; transition:width .35s ease; }
+      .steps-dots{ display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+      .steps-dots button{
+        border:1px solid var(--line); background:var(--surface-2); color:var(--ink-2);
+        font:600 .78rem "Archivo",sans-serif;
+        padding:6px 11px; border-radius:999px; cursor:pointer; min-height:36px;
+      }
+      .steps-dots button.on{ background:var(--teal); border-color:var(--teal); color:#fff; }
+      .steps-dots button.done{ background:var(--teal-soft); border-color:var(--teal-soft); color:var(--teal-dark); }
+
+      /* ---------- Steps / cards ---------- */
+      .step{ display:none; margin-top:22px; }
+      .step.on{ display:block; }
+      .card{
+        background:var(--surface);
+        border:1px solid var(--line);
+        border-radius:var(--radius);
+        box-shadow:var(--shadow);
+        padding:22px;
+      }
+      .card + .card{ margin-top:16px; }
+      .card h2{ font-size:1.3rem; font-weight:700; }
+      .card h3{ font-size:1.02rem; font-weight:700; margin-bottom:4px; }
+      .card .hint{ color:var(--ink-2); font-size:.93rem; margin:6px 0 0; }
+      .group{ margin-top:20px; }
+      .group:first-of-type{ margin-top:16px; }
+      .group > .glabel{ font-weight:700; font-size:.95rem; display:block; margin-bottom:8px; }
+      .group .ghint{ color:var(--ink-3); font-size:.85rem; margin:-4px 0 8px; }
+
+      .grid{ display:grid; gap:14px; }
+      .grid.c2{ grid-template-columns:1fr 1fr; }
+      .grid.c3{ grid-template-columns:1fr 1fr 1fr; }
+      @media (max-width:640px){ .grid.c2,.grid.c3{ grid-template-columns:1fr; } }
+
+      label.f{ display:block; }
+      label.f span{ display:block; font-weight:600; font-size:.9rem; margin-bottom:6px; }
+      label.f span em{ font-style:normal; color:var(--pain); }
+      input[type="text"], input[type="number"], input[type="tel"], input[type="date"],
+      select, textarea{
+        width:100%; border:1.5px solid var(--line); border-radius:12px;
+        background:var(--surface-2); color:var(--ink);
+        font:400 .98rem "Archivo",sans-serif;
+        padding:10px 12px; min-height:44px;
+      }
+      textarea{ min-height:96px; resize:vertical; }
+      input:focus, select:focus, textarea:focus{ outline:2px solid var(--teal); outline-offset:1px; border-color:var(--teal); background:#fff; }
+
+      .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+      .chips label{
+        position:relative; cursor:pointer;
+        border:1.5px solid var(--line); background:var(--surface-2);
+        border-radius:999px; padding:9px 15px;
+        font-size:.9rem; font-weight:600; color:var(--ink-2);
+        min-height:40px; display:inline-flex; align-items:center;
+      }
+      .chips input{ position:absolute; opacity:0; width:1px; height:1px; }
+      .chips label:has(input:checked){ background:var(--teal); border-color:var(--teal); color:#fff; }
+      .chips label:has(input:focus-visible){ outline:2px solid var(--teal-dark); outline-offset:2px; }
+      .chips.pain label:has(input:checked){ background:var(--pain); border-color:var(--pain); }
+
+      .radios{ display:grid; gap:8px; }
+      .radios label{
+        display:flex; align-items:center; gap:10px; cursor:pointer;
+        border:1.5px solid var(--line); background:var(--surface-2);
+        border-radius:12px; padding:10px 14px; font-size:.95rem; min-height:44px;
+      }
+      .radios input{ width:19px; height:19px; accent-color:var(--teal); flex:0 0 auto; }
+      .radios label:has(input:checked){ border-color:var(--teal); background:var(--teal-softer); font-weight:600; }
+
+      /* scale 0-10 */
+      .scale-wrap{ background:var(--surface-2); border:1.5px solid var(--line); border-radius:14px; padding:14px 16px 10px; }
+      .scale-top{ display:flex; justify-content:space-between; align-items:center; }
+      .scale-top .val{ font-family:"Sora",sans-serif; font-weight:800; font-size:1.5rem; color:var(--pain); }
+      input[type="range"]{ width:100%; accent-color:var(--pain); height:36px; }
+      input[type="range"].teal{ accent-color:var(--teal); }
+      .scale-wrap.teal .val{ color:var(--teal); }
+      .scale-labels{ display:flex; justify-content:space-between; color:var(--ink-3); font-size:.8rem; margin-top:-4px; }
+
+      /* ---------- Body map ---------- */
+      .map-tools{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+      .seg{ display:inline-flex; background:var(--teal-softer); border-radius:12px; padding:4px; gap:4px; }
+      .seg button{
+        border:0; background:transparent; color:var(--ink-2); cursor:pointer;
+        font:600 .88rem "Archivo",sans-serif; padding:8px 14px; border-radius:9px; min-height:40px;
+      }
+      .seg button.on{ background:var(--surface); color:var(--teal-dark); box-shadow:0 2px 8px rgba(20,51,47,.12); }
+      .tool-btn{
+        display:inline-flex; align-items:center; gap:8px; cursor:pointer;
+        border:1.5px solid var(--line); background:var(--surface-2); color:var(--ink-2);
+        font:600 .9rem "Archivo",sans-serif; padding:9px 14px; border-radius:12px; min-height:44px;
+      }
+      .tool-btn.on{ background:var(--teal); border-color:var(--teal); color:#fff; }
+      .tool-btn svg{ flex:0 0 auto; }
+      .ghost-btn{
+        border:1.5px solid var(--line); background:var(--surface); color:var(--ink-2);
+        font:600 .88rem "Archivo",sans-serif; padding:9px 14px; border-radius:12px; cursor:pointer; min-height:44px;
+      }
+      .ghost-btn:active{ background:var(--teal-softer); }
+      .brush-size{ display:flex; align-items:center; gap:10px; font-size:.88rem; font-weight:600; color:var(--ink-2); }
+      .brush-size input{ width:130px; accent-color:var(--pain); }
+
+      .map-stage{
+        display:grid; grid-template-columns:minmax(0,380px) 1fr; gap:20px; margin-top:18px; align-items:start;
+      }
+      @media (max-width:760px){ .map-stage{ grid-template-columns:1fr; } }
+      .body-box{
+        position:relative; width:100%; max-width:380px; margin:0 auto;
+        aspect-ratio:200/520;
+        background:linear-gradient(180deg,#FDFEFE, var(--teal-softer));
+        border:1.5px solid var(--line); border-radius:20px; overflow:hidden;
+        touch-action:none; user-select:none; -webkit-user-select:none;
+      }
+      .body-box svg{ position:absolute; inset:0; width:100%; height:100%; }
+      .body-box canvas{ position:absolute; inset:0; width:100%; height:100%; }
+      .pin{
+        position:absolute; width:26px; height:26px; margin:-24px 0 0 -13px;
+        pointer-events:none; z-index:3;
+      }
+      .pin .pin-body{
+        width:26px; height:26px; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+        background:var(--pain); border:2px solid #fff; box-shadow:0 3px 8px rgba(0,0,0,.25);
+        display:grid; place-items:center;
+      }
+      .pin .pin-num{ transform:rotate(45deg); color:#fff; font:700 .72rem "Archivo",sans-serif; }
+      .pin-list{ display:grid; gap:8px; }
+      .pin-item{
+        display:flex; gap:10px; align-items:flex-start;
+        background:var(--surface-2); border:1.5px solid var(--line); border-radius:12px; padding:10px 12px;
+      }
+      .pin-item .n{
+        flex:0 0 26px; width:26px; height:26px; border-radius:50%;
+        background:var(--pain); color:#fff; font-weight:700; font-size:.82rem;
+        display:grid; place-items:center; margin-top:2px;
+      }
+      .pin-item .where{ font-weight:700; font-size:.92rem; }
+      .pin-item label{ display:block; font-size:.82rem; color:var(--ink-2); margin-top:6px; font-weight:600; }
+      .pin-item select{ margin-top:4px; min-height:40px; padding:6px 10px; }
+      .pin-item .del{
+        margin-left:auto; flex:0 0 auto; border:0; background:transparent; color:var(--ink-3);
+        font-size:1.05rem; cursor:pointer; width:36px; height:36px; border-radius:9px;
+      }
+      .pin-item .del:active{ background:var(--pain-soft); color:var(--pain); }
+      .empty-note{ color:var(--ink-3); font-size:.9rem; background:var(--surface-2); border:1.5px dashed var(--line); border-radius:12px; padding:14px; }
+      .heat-legend{ display:flex; align-items:center; gap:10px; font-size:.82rem; color:var(--ink-2); margin-top:12px; }
+      .heat-legend .grad{ flex:1; height:10px; border-radius:99px; background:linear-gradient(90deg, rgba(255,214,64,.0), #FFD740, #FF8A3D, #E53935); }
+
+      /* ---------- Photos ---------- */
+      .photo-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:16px; }
+      @media (max-width:640px){ .photo-grid{ grid-template-columns:1fr; } }
+      .photo-slot{ border:1.5px solid var(--line); border-radius:16px; overflow:hidden; background:var(--surface-2); }
+      .photo-slot header{ padding:12px 14px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+      .photo-slot header strong{ font-size:.95rem; font-family:"Sora",sans-serif; }
+      .photo-slot header span{ font-size:.78rem; color:var(--ink-3); }
+      .photo-drop{
+        margin:0 14px 14px; border:1.5px dashed var(--teal); border-radius:14px;
+        background:var(--teal-softer); color:var(--teal-dark);
+        padding:20px 12px; text-align:center; cursor:pointer;
+        font-weight:600; font-size:.92rem; min-height:96px;
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+      }
+      .photo-drop small{ font-weight:500; color:var(--ink-2); }
+      .photo-view{ position:relative; margin:0 14px; border-radius:12px; overflow:hidden; background:#E7F0EC; border:1px solid var(--line); line-height:0; min-height:120px; }
+      .photo-view img{ background:#E7F0EC; }
+      .photo-view img{ width:100%; display:block; }
+      .photo-view canvas{ position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+      .photo-actions{ display:none; gap:8px; padding:12px 14px 14px; flex-wrap:wrap; }
+      .photo-actions.show{ display:flex; }
+      .photo-actions button{
+        border:1.5px solid var(--line); background:#fff; color:var(--ink-2);
+        font:600 .84rem "Archivo",sans-serif; padding:8px 12px; border-radius:10px; cursor:pointer; min-height:40px;
+      }
+      .photo-tip{ font-size:.84rem; color:var(--ink-2); background:var(--teal-softer); border-radius:12px; padding:12px 14px; margin-top:14px; }
+      .photo-view{ cursor:crosshair; }
+      .photo-actions button.save{ background:var(--teal); border-color:var(--teal); color:#fff; font-weight:700; }
+      .photo-status{ display:none; padding:0 14px 14px; font-size:.85rem; color:var(--ink-2); }
+      .photo-status.show{ display:block; }
+      .photo-status.saved{ color:var(--teal-dark); font-weight:700; }
+      .brush-opacity input{ width:130px; accent-color:var(--teal); }
+      .brush-preview{ display:flex; align-items:center; gap:10px; font-size:.85rem; font-weight:600; color:var(--ink-2); }
+      .brush-preview-stage{
+        width:76px; height:76px; flex:0 0 76px; position:relative;
+        border:1.5px dashed var(--line); border-radius:14px; background:var(--surface);
+        display:grid; place-items:center; overflow:hidden;
+      }
+      #brushPreviewCircle{
+        border-radius:50%; border:2px solid rgba(217,72,31,.9);
+        background:rgba(217,72,31,.35);
+        transition:width .12s ease, height .12s ease, background .12s ease;
+      }
+      .brush-cursor{
+        position:absolute; z-index:6; display:none;
+        border:2px solid rgba(217,72,31,.9); border-radius:50%;
+        background:rgba(217,72,31,.22);
+        pointer-events:none; transform:translate(-50%,-50%);
+      }
+
+      /* ---------- Código da ficha (10 caracteres) ---------- */
+      .protocol-box{
+        background:var(--ink); color:#fff; border-radius:14px;
+        padding:16px 18px; margin:4px 0 14px; text-align:center;
+      }
+      .protocol-box .p-label{ font-size:.8rem; font-weight:600; color:#BFE3D8; letter-spacing:.04em; }
+      .protocol-code{
+        font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size:clamp(1.7rem, 7vw, 2.3rem); font-weight:700; letter-spacing:.14em;
+        margin:6px 0 4px; word-break:break-all; line-height:1.2;
+      }
+      .protocol-box .p-hint{ font-size:.84rem; color:#D7EDE5; margin:0; }
+      .protocol-chip{
+        display:inline-block; background:var(--ink); color:#fff; border-radius:10px;
+        font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-weight:700; letter-spacing:.1em; padding:6px 12px; font-size:1.02rem;
+      }
+
+      /* ---------- Biblioteca de evidências ---------- */
+      .ref-item{
+        background:var(--surface-2); border:1.5px solid var(--line); border-radius:12px;
+        padding:12px 14px; margin-top:10px;
+      }
+      .ref-item .ref-head{ display:flex; gap:8px; align-items:flex-start; }
+      .ref-item strong{ font-size:.95rem; flex:1; }
+      .ref-tag{
+        flex:0 0 auto; font-size:.72rem; font-weight:700; padding:3px 9px; border-radius:999px;
+        background:var(--teal-soft); color:var(--teal-dark);
+      }
+      .ref-tag.user{ background:var(--pain-soft); color:var(--pain); }
+      .ref-item .ref-meta{ font-size:.82rem; color:var(--ink-3); margin-top:2px; }
+      .ref-item .ref-keys{ font-size:.82rem; color:var(--ink-2); margin-top:6px; }
+      .ref-item .del{
+        flex:0 0 auto; border:0; background:transparent; color:var(--ink-3);
+        font-size:1rem; cursor:pointer; width:34px; height:34px; border-radius:9px;
+      }
+      .ref-item .del:active{ background:var(--pain-soft); color:var(--pain); }
+      .photo-caption{ font-size:.84rem; color:var(--ink-2); padding:0 14px 12px; }
+      .photo-error{
+        margin:0 14px 14px; border:1.5px dashed var(--pain); border-radius:12px;
+        background:var(--pain-soft); color:var(--pain); padding:14px;
+        font-size:.88rem; font-weight:600; line-height:1.45;
+      }
+
+      /* ---------- Nav / finish ---------- */
+      .step-nav{ display:flex; gap:10px; margin-top:18px; }
+      .btn{
+        border:0; cursor:pointer; border-radius:14px;
+        font:700 1rem "Sora",sans-serif; padding:14px 22px; min-height:52px;
+        display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;
+      }
+      .btn.primary{ background:var(--teal); color:#fff; flex:1; }
+      .btn.primary:active{ background:var(--teal-dark); }
+      .btn.back{ background:var(--surface); color:var(--ink-2); border:1.5px solid var(--line); }
+      .btn.pain{ background:var(--pain); color:#fff; }
+      .btn[disabled]{ opacity:.45; cursor:not-allowed; }
+      .review-box{
+        background:var(--surface-2); border:1.5px solid var(--line); border-radius:14px;
+        padding:16px; font-size:.94rem; white-space:pre-wrap; word-break:break-word;
+        max-height:420px; overflow:auto;
+      }
+      .consent{
+        display:flex; gap:12px; align-items:flex-start; cursor:pointer;
+        background:var(--teal-softer); border:1.5px solid var(--teal-soft);
+        border-radius:14px; padding:14px 16px; margin-top:16px; font-size:.93rem;
+      }
+      .consent input{ width:22px; height:22px; accent-color:var(--teal); flex:0 0 auto; margin-top:2px; }
+      .finish-actions{ display:grid; gap:10px; margin-top:16px; }
+      .form-msg{ display:none; margin-top:14px; border-radius:12px; padding:12px 14px; font-size:.92rem; font-weight:600; }
+      .form-msg.err{ display:block; background:var(--pain-soft); color:var(--pain); border:1px solid #F3C4B4; }
+      .form-msg.ok{ display:block; background:var(--teal-soft); color:var(--teal-dark); border:1px solid var(--teal-soft); }
+      footer.foot{ text-align:center; color:var(--ink-3); font-size:.84rem; margin-top:28px; }
+      footer.foot strong{ color:var(--ink-2); font-family:"Sora",sans-serif; }
+      @media (prefers-reduced-motion: reduce){ *{ transition:none !important; scroll-behavior:auto !important; } }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <div class="hero-top">
+          <div class="hero-mark" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round">
+              <circle cx="12" cy="4.4" r="1.9" fill="#fff" stroke="none"/>
+              <path d="M12 7v6M12 9.5 5.5 7M12 9.5 18.5 7M12 13l-3.4 6.5M12 13l3.4 6.5"/>
+              <circle cx="5.5" cy="7" r="1.4" fill="#FF8A3D" stroke="none"/>
+              <circle cx="18.5" cy="7" r="1.4" fill="#FF8A3D" stroke="none"/>
+            </svg>
+          </div>
+          <div>
+            <h1>M.A.P.A.</h1>
+            <div class="sub">Método de Avaliação Postural e do Movimento — Cyan Lopes</div>
+          </div>
+        </div>
+        <p class="lead">Antes da sua avaliação, conte a história da sua dor e marque nas suas fotos de postura onde ela aparece. Quanto mais completo o preenchimento, mais precisa será a análise do seu caso.</p>
+        <div class="hero-meta">
+          <span>Leva cerca de 5 minutos</span>
+          <span>6 etapas rápidas</span>
+          <span>Preencha de onde estiver</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <div class="progress-card">
+        <div class="progress-head">
+          <strong id="progressTitle">Etapa 1 de 6 — Seus dados</strong>
+          <span id="progressPct">17%</span>
+        </div>
+        <div class="bar"><i id="progressBar"></i></div>
+        <div class="steps-dots" id="stepsDots"></div>
+      </div>
+
+      <div class="seg" style="width:100%; margin-top:16px;" role="tablist" aria-label="Trocar de frente">
+        <button type="button" id="modePatient" class="on" style="flex:1;">Sou paciente — preencher avaliação</button>
+        <button type="button" id="modePro" style="flex:1;">Sou o profissional — painel</button>
+      </div>
+      <p id="modeNote" style="font-size:.86rem; color:var(--ink-2); margin:10px 2px 0;">
+        <strong>Área do paciente.</strong> Nada é salvo em servidor: suas respostas ficam apenas neste navegador até você gerar a ficha no final e enviá-la ao profissional.
+      </p>
+
+      <!-- ================= FRENTE DO PACIENTE ================= -->
+      <div id="viewPatient">
+
+      <!-- ETAPA 1 -->
+      <section class="step on" data-step="1">
+        <div class="card">
+          <h2>Seus dados</h2>
+          <p class="hint">Para o profissional identificar sua ficha e entrar em contato.</p>
+          <div class="group grid c2">
+            <label class="f"><span>Nome completo <em>*</em></span><input type="text" id="f_nome" autocomplete="name" placeholder="Seu nome" /></label>
+            <label class="f"><span>WhatsApp</span><input type="tel" id="f_whats" autocomplete="tel" placeholder="(83) 9 9999-9999" /></label>
+            <label class="f"><span>Idade</span><input type="number" id="f_idade" min="1" max="110" placeholder="Ex.: 34" /></label>
+            <label class="f"><span>Sexo</span>
+              <select id="f_sexo"><option value="">Selecione…</option><option>Feminino</option><option>Masculino</option><option>Outro / prefiro não informar</option></select>
+            </label>
+            <label class="f"><span>Profissão / ocupação</span><input type="text" id="f_profissao" placeholder="Ex.: motorista, professora, pedreiro…" /></label>
+            <label class="f"><span>Cidade</span><input type="text" id="f_cidade" placeholder="Ex.: Sousa – PB" /></label>
+          </div>
+          <div class="group">
+            <label class="f"><span>Qual é o seu objetivo com a avaliação?</span>
+              <textarea id="f_objetivo" style="min-height:72px;" placeholder="Ex.: voltar a treinar sem dor no joelho, trabalhar o dia todo sem travar a lombar…"></textarea>
+            </label>
+          </div>
+        </div>
+        <div class="step-nav">
+          <button type="button" class="btn primary" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <!-- ETAPA 2 -->
+      <section class="step" data-step="2">
+        <div class="card">
+          <h2>Descrição e história da dor</h2>
+          <p class="hint">Conte com suas palavras. Não existe resposta certa ou errada.</p>
+          <div class="group">
+            <label class="f"><span>Qual é a sua queixa principal? <em>*</em></span>
+              <textarea id="d_queixa" placeholder="Ex.: dor na lombar que desce para a perna direita quando fico muito tempo sentado…"></textarea>
+            </label>
+          </div>
+          <div class="group grid c2">
+            <label class="f"><span>Há quanto tempo você sente isso?</span>
+              <select id="d_tempo"><option value="">Selecione…</option><option>Menos de 1 semana</option><option>1 a 4 semanas</option><option>1 a 3 meses</option><option>3 a 6 meses</option><option>6 meses a 1 ano</option><option>Mais de 1 ano</option></select>
+            </label>
+            <label class="f"><span>Como a dor começou?</span>
+              <select id="d_inicio"><option value="">Selecione…</option><option>De repente, sem causa aparente</option><option>Após um esforço / levantamento de peso</option><option>Após queda ou acidente</option><option>Após treino ou esporte</option><option>Foi aparecendo aos poucos</option><option>Após cirurgia</option></select>
+            </label>
+          </div>
+          <div class="group">
+            <span class="glabel">Intensidade da dor hoje (0 = sem dor · 10 = pior dor imaginável)</span>
+            <div class="scale-wrap">
+              <div class="scale-top"><span>Sua dor agora</span><span class="val" id="dorVal">5</span></div>
+              <input type="range" id="d_intensidade" min="0" max="10" step="1" value="5" />
+              <div class="scale-labels"><span>0 · sem dor</span><span>10 · insuportável</span></div>
+            </div>
+          </div>
+          <div class="group">
+            <span class="glabel">Como é essa dor? (pode marcar mais de uma)</span>
+            <div class="chips pain" data-chips="d_tipo">
+              <label><input type="checkbox" value="Pontada / fisgada" />Pontada / fisgada</label>
+              <label><input type="checkbox" value="Queimação" />Queimação</label>
+              <label><input type="checkbox" value="Choque" />Choque</label>
+              <label><input type="checkbox" value="Peso / cansaço" />Peso / cansaço</label>
+              <label><input type="checkbox" value="Lateijante" />Lateijante</label>
+              <label><input type="checkbox" value="Aperto / compressão" />Aperto / compressão</label>
+              <label><input type="checkbox" value="Dor surda e contínua" />Dor surda e contínua</label>
+              <label><input type="checkbox" value="Rigidez" />Rigidez</label>
+              <label><input type="checkbox" value="Formigamento" />Formigamento</label>
+              <label><input type="checkbox" value="Dormência" />Dormência</label>
+            </div>
+          </div>
+          <div class="group grid c2">
+            <div>
+              <span class="glabel">Com que frequência ela aparece?</span>
+              <div class="radios" data-radios="d_frequencia">
+                <label><input type="radio" name="d_freq" value="Constante, o dia todo" />Constante, o dia todo</label>
+                <label><input type="radio" name="d_freq" value="Várias vezes ao dia" />Várias vezes ao dia</label>
+                <label><input type="radio" name="d_freq" value="Alguns dias da semana" />Alguns dias da semana</label>
+                <label><input type="radio" name="d_freq" value="Só em certos movimentos" />Só em certos movimentos</label>
+              </div>
+            </div>
+            <div>
+              <span class="glabel">A dor irradia para outro lugar?</span>
+              <div class="radios" data-radios="d_irradia">
+                <label><input type="radio" name="d_irr" value="Não, fica só no local" />Não, fica só no local</label>
+                <label><input type="radio" name="d_irr" value="Sim, irradia" />Sim, irradia</label>
+              </div>
+              <label class="f" style="margin-top:10px;"><span>Se irradia, para onde?</span><input type="text" id="d_irradia_onde" placeholder="Ex.: desce pela perna até o pé" /></label>
+            </div>
+          </div>
+          <div class="group">
+            <span class="glabel">O que PIORA a dor?</span>
+            <div class="chips pain" data-chips="d_piora">
+              <label><input type="checkbox" value="Ficar sentado" />Ficar sentado</label>
+              <label><input type="checkbox" value="Ficar em pé" />Ficar em pé</label>
+              <label><input type="checkbox" value="Andar" />Andar</label>
+              <label><input type="checkbox" value="Agachar" />Agachar</label>
+              <label><input type="checkbox" value="Levantar peso" />Levantar peso</label>
+              <label><input type="checkbox" value="Treinar" />Treinar</label>
+              <label><input type="checkbox" value="Ao acordar" />Ao acordar</label>
+              <label><input type="checkbox" value="À noite" />À noite</label>
+              <label><input type="checkbox" value="Estresse" />Estresse</label>
+              <label><input type="checkbox" value="Frio" />Frio</label>
+            </div>
+          </div>
+          <div class="group">
+            <span class="glabel">O que MELHORA a dor?</span>
+            <div class="chips" data-chips="d_melhora">
+              <label><input type="checkbox" value="Repouso" />Repouso</label>
+              <label><input type="checkbox" value="Movimento leve" />Movimento leve</label>
+              <label><input type="checkbox" value="Alongamento" />Alongamento</label>
+              <label><input type="checkbox" value="Gelo" />Gelo</label>
+              <label><input type="checkbox" value="Calor" />Calor</label>
+              <label><input type="checkbox" value="Massagem" />Massagem</label>
+              <label><input type="checkbox" value="Remédio" />Remédio</label>
+              <label><input type="checkbox" value="Mudar de posição" />Mudar de posição</label>
+              <label><input type="checkbox" value="Nada melhora" />Nada melhora</label>
+            </div>
+          </div>
+          <div class="group">
+            <span class="glabel">Já fez algum tratamento para isso?</span>
+            <div class="chips" data-chips="d_tratamentos">
+              <label><input type="checkbox" value="Fisioterapia" />Fisioterapia</label>
+              <label><input type="checkbox" value="Musculação / treino orientado" />Musculação / treino orientado</label>
+              <label><input type="checkbox" value="Pilates" />Pilates</label>
+              <label><input type="checkbox" value="Quiropraxia / osteopatia" />Quiropraxia / osteopatia</label>
+              <label><input type="checkbox" value="Acupuntura" />Acupuntura</label>
+              <label><input type="checkbox" value="Infiltração" />Infiltração</label>
+              <label><input type="checkbox" value="Cirurgia" />Cirurgia</label>
+              <label><input type="checkbox" value="Nenhum" />Nenhum</label>
+            </div>
+          </div>
+          <div class="group grid c2">
+            <label class="f"><span>Exames que já fez (e resultados, se souber)</span><textarea id="d_exames" placeholder="Ex.: ressonância da lombar em 2024 — hérnia de disco L4-L5…"></textarea></label>
+            <label class="f"><span>Remédios que usa, cirurgias e lesões antigas</span><textarea id="d_historico" placeholder="Ex.: anti-inflamatório quando dói; cirurgia no joelho em 2019; entorse de tornozelo…"></textarea></label>
+          </div>
+          <div class="group">
+            <label class="f"><span>Outras condições de saúde</span><input type="text" id="d_saude" placeholder="Ex.: pressão alta, diabetes, tireoide… (ou deixe em branco)" /></label>
+          </div>
+        </div>
+        <div class="step-nav">
+          <button type="button" class="btn back" data-back>← Voltar</button>
+          <button type="button" class="btn primary" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <!-- ETAPA 3 : FOTOS -->
+      <section class="step" data-step="3">
+        <div class="card">
+          <h2>Suas fotos de postura</h2>
+          <p class="hint">Peça para alguém fotografar você de corpo inteiro, em pé, relaxado, com roupa justa ou de treino, sobre um fundo limpo. Assim que a foto entra, as ferramentas abaixo passam a funcionar <strong>direto sobre a sua foto</strong>: toque com o <strong>alfinete</strong> para marcar o ponto da dor, desenhe com o <strong>pincel de calor</strong> onde ela se espalha e apague com a <strong>borracha</strong>. Você pode <strong>arrastar um alfinete já colocado</strong> para ajustar a posição dele na foto. Ao terminar cada foto, toque em <strong>Salvar marcações</strong> — a ferramenta grava os desenhos na própria imagem, e ela segue registrada assim para as próximas etapas.</p>
+          <div class="group map-tools">
+            <button type="button" class="tool-btn on" data-ptool="pin">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5c0 3.9 5 15 5 15s5-11.1 5-15a5 5 0 0 0-5-5zm0 7.2A2.2 2.2 0 1 1 12 4.8a2.2 2.2 0 0 1 0 4.4z"/></svg>
+              Alfinete
+            </button>
+            <button type="button" class="tool-btn" data-ptool="brush">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 2.3a1 1 0 0 0-1.4 0l-2 2 4.4 4.4 2-2a1 1 0 0 0 0-1.4l-3-3zM14.9 6.7 4.6 17a4.6 4.6 0 0 0-1.3 3.2L2 22l1.8-1.3A4.6 4.6 0 0 0 7 19.4L17.3 9.1l-2.4-2.4z"/></svg>
+              Pincel de calor
+            </button>
+            <button type="button" class="tool-btn" data-ptool="eraser">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M15.1 3.9 5 14a2.4 2.4 0 0 0 0 3.4l2.6 2.6H21a1 1 0 0 0 0-2h-9.6l7.1-7.1a2.4 2.4 0 0 0 0-3.4l-3.4-3.6a1 1 0 0 0-1 0z"/></svg>
+              Borracha
+            </button>
+            <label class="brush-size">Tamanho do pincel
+              <input type="range" id="photoBrushSize" min="14" max="64" value="34" />
+            </label>
+            <label class="brush-size brush-opacity">Transparência do pincel
+              <input type="range" id="photoBrushOpacity" min="10" max="100" value="80" />
+              <span id="photoBrushOpacityVal">80%</span>
+            </label>
+            <div class="brush-preview" aria-live="polite">
+              <div class="brush-preview-stage"><div id="brushPreviewCircle" style="width:34px; height:34px;"></div></div>
+              <span>Prévia do pincel:<br />o círculo mostra o tamanho<br />e a transparência atuais</span>
+            </div>
+          </div>
+          <p class="hint" style="margin-top:10px;">Ao usar o <strong>pincel</strong> ou a <strong>borracha</strong> sobre a foto, um <strong>círculo acompanha o seu dedo ou o mouse</strong> mostrando o tamanho exato da área que será pintada ou apagada. Ajuste o tamanho e a transparência nos controles acima e confira o círculo na prévia antes de desenhar.</p>
+          <div class="photo-grid" id="photoGrid"></div>
+          <div class="photo-tip"><strong>Como fotografar:</strong> celular na altura da cintura, a cerca de 3 metros, pés na largura dos ombros, braços soltos ao lado do corpo. Na foto lateral, fique de lado, olhando para frente. Não tente “corrigir” a postura — o objetivo é registrar como você fica naturalmente.</div>
+        </div>
+        <div class="step-nav">
+          <button type="button" class="btn back" data-back>← Voltar</button>
+          <button type="button" class="btn primary" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <!-- ETAPA 4 : PSICOSSOCIAL -->
+      <section class="step" data-step="4">
+        <div class="card">
+          <h2>Corpo, mente e rotina</h2>
+          <p class="hint">Sono, estresse e rotina influenciam diretamente a dor. Estas respostas ajudam o profissional a entender o contexto completo — o fator psicofísico e social do seu caso.</p>
+          <div class="group grid c2">
+            <div>
+              <span class="glabel">Como está a qualidade do seu sono?</span>
+              <div class="radios" data-radios="p_sono">
+                <label><input type="radio" name="p_sono" value="Durmo bem e acordo descansado" />Durmo bem e acordo descansado</label>
+                <label><input type="radio" name="p_sono" value="Durmo razoavelmente, acordo algumas vezes" />Acordo algumas vezes na noite</label>
+                <label><input type="radio" name="p_sono" value="Durmo mal, acordo cansado" />Durmo mal, acordo cansado</label>
+                <label><input type="radio" name="p_sono" value="A dor atrapalha meu sono" />A dor atrapalha meu sono</label>
+              </div>
+            </div>
+            <div>
+              <span class="glabel">Quantas horas você dorme por noite?</span>
+              <div class="radios" data-radios="p_horas_sono">
+                <label><input type="radio" name="p_hs" value="Menos de 5 horas" />Menos de 5 horas</label>
+                <label><input type="radio" name="p_hs" value="5 a 6 horas" />5 a 6 horas</label>
+                <label><input type="radio" name="p_hs" value="7 a 8 horas" />7 a 8 horas</label>
+                <label><input type="radio" name="p_hs" value="Mais de 8 horas" />Mais de 8 horas</label>
+              </div>
+            </div>
+          </div>
+          <div class="group">
+            <span class="glabel">Nível de estresse no dia a dia (0 = nenhum · 10 = máximo)</span>
+            <div class="scale-wrap teal">
+              <div class="scale-top"><span>Estresse</span><span class="val" id="stressVal">5</span></div>
+              <input type="range" id="p_estresse" class="teal" min="0" max="10" step="1" value="5" />
+              <div class="scale-labels"><span>0 · tranquilo</span><span>10 · no limite</span></div>
+            </div>
+          </div>
+          <div class="group grid c2">
+            <div>
+              <span class="glabel">Você evita algum movimento por medo da dor?</span>
+              <div class="radios" data-radios="p_medo">
+                <label><input type="radio" name="p_medo" value="Não evito nada" />Não evito nada</label>
+                <label><input type="radio" name="p_medo" value="Evito alguns movimentos" />Evito alguns movimentos</label>
+                <label><input type="radio" name="p_medo" value="Evito muitas atividades" />Evito muitas atividades</label>
+                <label><input type="radio" name="p_medo" value="Parei de me exercitar por medo" />Parei de me exercitar por medo</label>
+              </div>
+            </div>
+            <div>
+              <span class="glabel">Quanto a dor atrapalha sua vida?</span>
+              <div class="radios" data-radios="p_impacto">
+                <label><input type="radio" name="p_imp" value="Quase nada" />Quase nada</label>
+                <label><input type="radio" name="p_imp" value="Atrapalha um pouco o trabalho ou o lazer" />Um pouco — trabalho ou lazer</label>
+                <label><input type="radio" name="p_imp" value="Atrapalha bastante o trabalho e o lazer" />Bastante — trabalho e lazer</label>
+                <label><input type="radio" name="p_imp" value="Me impede de fazer coisas básicas do dia a dia" />Me impede de coisas básicas</label>
+              </div>
+            </div>
+          </div>
+          <div class="group grid c2">
+            <div>
+              <span class="glabel">Como está seu ânimo / humor na maior parte dos dias?</span>
+              <div class="radios" data-radios="p_humor">
+                <label><input type="radio" name="p_humor" value="Bom" />Bom</label>
+                <label><input type="radio" name="p_humor" value="Oscila bastante" />Oscila bastante</label>
+                <label><input type="radio" name="p_humor" value="Frequentemente desanimado ou ansioso" />Frequentemente desanimado ou ansioso</label>
+              </div>
+            </div>
+            <div>
+              <span class="glabel">Você acredita que vai melhorar com o tratamento?</span>
+              <div class="radios" data-radios="p_expectativa">
+                <label><input type="radio" name="p_exp" value="Sim, totalmente" />Sim, totalmente</label>
+                <label><input type="radio" name="p_exp" value="Tenho esperança, mas com dúvidas" />Tenho esperança, mas com dúvidas</label>
+                <label><input type="radio" name="p_exp" value="Já tentei de tudo e estou cético" />Já tentei de tudo e estou cético</label>
+              </div>
+            </div>
+          </div>
+          <div class="group">
+            <label class="f"><span>Algo mais sobre sua rotina, trabalho ou momento de vida que ajude a entender sua dor?</span>
+              <textarea id="p_contexto" placeholder="Ex.: trabalho 10h em pé, cuido da minha mãe acamada, estou em um período de muito estresse…"></textarea>
+            </label>
+          </div>
+        </div>
+        <div class="step-nav">
+          <button type="button" class="btn back" data-back>← Voltar</button>
+          <button type="button" class="btn primary" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <!-- ETAPA 5 : POSTURA NO DIA A DIA -->
+      <section class="step" data-step="5">
+        <div class="card">
+          <h2>Padrões posturais do dia a dia</h2>
+          <p class="hint">Como você usa o corpo na maior parte do tempo — é aqui que a dor costuma nascer.</p>
+          <div class="group grid c2">
+            <div>
+              <span class="glabel">No trabalho, você fica mais…</span>
+              <div class="radios" data-radios="t_trabalho">
+                <label><input type="radio" name="t_trab" value="Sentado a maior parte do dia" />Sentado a maior parte do dia</label>
+                <label><input type="radio" name="t_trab" value="Em pé a maior parte do dia" />Em pé a maior parte do dia</label>
+                <label><input type="radio" name="t_trab" value="Alternando sentado, em pé e andando" />Alternando as posições</label>
+                <label><input type="radio" name="t_trab" value="Dirigindo a maior parte do dia" />Dirigindo</label>
+                <label><input type="radio" name="t_trab" value="Com esforço físico / carregando peso" />Com esforço físico / peso</label>
+              </div>
+            </div>
+            <div>
+              <span class="glabel">Quantas horas por dia você passa sentado?</span>
+              <div class="radios" data-radios="t_sentado">
+                <label><input type="radio" name="t_sent" value="Menos de 2 horas" />Menos de 2 horas</label>
+                <label><input type="radio" name="t_sent" value="2 a 5 horas" />2 a 5 horas</label>
+                <label><input type="radio" name="t_sent" value="6 a 8 horas" />6 a 8 horas</label>
+                <label><input type="radio" name="t_sent" value="Mais de 8 horas" />Mais de 8 horas</label>
+              </div>
+            </div>
+          </div>
+          <div class="group grid c2">
+            <div>
+              <span class="glabel">Tempo de celular / tela com a cabeça baixa</span>
+              <div class="radios" data-radios="t_tela">
+                <label><input type="radio" name="t_tela" value="Menos de 1 hora por dia" />Menos de 1 hora por dia</label>
+                <label><input type="radio" name="t_tela" value="1 a 3 horas por dia" />1 a 3 horas por dia</label>
+                <label><input type="radio" name="t_tela" value="Mais de 3 horas por dia" />Mais de 3 horas por dia</label>
+              </div>
+            </div>
+            <div>
+              <span class="glabel">Você faz pausas e se levanta durante o dia?</span>
+              <div class="radios" data-radios="t_pausas">
+                <label><input type="radio" name="t_pausa" value="Sim, a cada hora ou menos" />Sim, a cada hora ou menos</label>
+                <label><input type="radio" name="t_pausa" value="Algumas vezes ao dia" />Algumas vezes ao dia</label>
+                <label><input type="radio" name="t_pausa" value="Quase nunca" />Quase nunca</label>
+              </div>
+            </div>
+          </div>
+          <div class="group grid c2">
+            <div>
+              <span class="glabel">Em que posição você dorme?</span>
+              <div class="radios" data-radios="t_dormir">
+                <label><input type="radio" name="t_dorm" value="De lado" />De lado</label>
+                <label><input type="radio" name="t_dorm" value="De barriga para cima" />De barriga para cima</label>
+                <label><input type="radio" name="t_dorm" value="De bruços" />De bruços</label>
+                <label><input type="radio" name="t_dorm" value="Mudo muito de posição" />Mudo muito de posição</label>
+              </div>
+            </div>
+            <div>
+              <span class="glabel">Atividade física atual</span>
+              <div class="radios" data-radios="t_atividade">
+                <label><input type="radio" name="t_ativ" value="Não pratico nada no momento" />Não pratico nada no momento</label>
+                <label><input type="radio" name="t_ativ" value="1 a 2 vezes por semana" />1 a 2 vezes por semana</label>
+                <label><input type="radio" name="t_ativ" value="3 a 4 vezes por semana" />3 a 4 vezes por semana</label>
+                <label><input type="radio" name="t_ativ" value="5 ou mais vezes por semana" />5 ou mais vezes por semana</label>
+              </div>
+            </div>
+          </div>
+          <div class="group">
+            <label class="f"><span>Quais atividades você pratica (ou praticava antes da dor)?</span>
+              <input type="text" id="t_atividades" placeholder="Ex.: musculação, corrida, futebol, caminhada…" />
+            </label>
+          </div>
+          <div class="group">
+            <span class="glabel">Quais destas posturas fazem parte do seu dia? (pode marcar mais de uma)</span>
+            <div class="chips" data-chips="t_habitos">
+              <label><input type="checkbox" value="Sentar com as pernas cruzadas" />Sentar com as pernas cruzadas</label>
+              <label><input type="checkbox" value="Sentar sobre a carteira no bolso" />Carteira no bolso de trás</label>
+              <label><input type="checkbox" value="Apoiar o peso em uma perna só" />Apoiar o peso em uma perna só</label>
+              <label><input type="checkbox" value="Carregar bolsa/mochila em um ombro só" />Bolsa/mochila em um ombro só</label>
+              <label><input type="checkbox" value="Trabalhar com o notebook no colo ou na cama" />Notebook no colo ou na cama</label>
+              <label><input type="checkbox" value="Segurar o celular entre o ombro e a orelha" />Celular entre ombro e orelha</label>
+              <label><input type="checkbox" value="Dirigir com o banco muito reclinado" />Dirigir com banco muito reclinado</label>
+              <label><input type="checkbox" value="Levantar peso dobrando a coluna" />Levantar peso dobrando a coluna</label>
+            </div>
+          </div>
+        </div>
+        <div class="step-nav">
+          <button type="button" class="btn back" data-back>← Voltar</button>
+          <button type="button" class="btn primary" data-next>Revisar e enviar →</button>
+        </div>
+      </section>
+
+      <!-- ETAPA 6 : REVISÃO E ENVIO -->
+      <section class="step" data-step="6">
+        <div class="card">
+          <h2>Revisão e envio</h2>
+          <p class="hint">Confira o resumo da sua ficha. Ao enviar, a ferramenta gera a sua <strong>ficha M.A.P.A.</strong> completa — respostas e fotos com as marcações — para você encaminhar ao profissional pelo WhatsApp.</p>
+          <div class="group">
+            <div class="review-box" id="reviewBox">Preencha as etapas para ver o resumo aqui.</div>
+          </div>
+          <label class="consent">
+            <input type="checkbox" id="consentBox" />
+            <span>Autorizo o uso das minhas respostas e fotos exclusivamente para a minha avaliação de movimento e postura com o profissional Cyan Lopes.</span>
+          </label>
+          <div class="form-msg" id="sendMsg"></div>
+          <div class="finish-actions">
+            <button type="button" class="btn pain" id="sendBtn" style="font-size:1.1rem; min-height:58px;">Enviar minha avaliação</button>
+          </div>
+          <div id="fichaOut" style="display:none; margin-top:18px;">
+            <h3 style="margin-bottom:8px;">Sua ficha está pronta 🎉</h3>
+            <div class="protocol-box">
+              <div class="p-label">CÓDIGO DE IDENTIFICAÇÃO DA SUA FICHA — 10 CARACTERES</div>
+              <div class="protocol-code" id="protocolCode">——————————</div>
+              <p class="p-hint">Este código de 10 caracteres (letras, números e símbolos) serve apenas para o profissional <strong>conferir e identificar</strong> a sua ficha. <strong>Ele sozinho não abre a ficha</strong> — ele não contém suas respostas nem suas fotos. Para o profissional abrir sua avaliação, envie junto o <strong>arquivo .mapa</strong> ou o <strong>código completo</strong> aqui embaixo.</p>
+            </div>
+            <p class="hint" style="margin-bottom:12px;">Envie a ficha ao profissional de uma destas formas (o arquivo ou o código completo — um dos dois é obrigatório):</p>
+            <div class="finish-actions" style="margin-top:0;">
+              <button type="button" class="btn primary" id="dlFichaBtn">Baixar a ficha (.mapa) e anexar no WhatsApp</button>
+              <button type="button" class="btn back" id="copyShareMsgBtn">Copiar mensagem completa para o WhatsApp</button>
+              <button type="button" class="btn back" id="copyCodeBtn">Copiar só o código completo da ficha</button>
+              <button type="button" class="btn back" id="dlPdfBtn">Baixar também em PDF</button>
+            </div>
+            <label class="f" style="margin-top:14px;"><span>Código completo da ficha — é este código longo, que começa com MAPA1., que abre a ficha no painel do profissional (contém todas as respostas e fotos)</span>
+              <textarea id="fichaCode" readonly style="min-height:80px; font-size:.72rem;"></textarea>
+            </label>
+          </div>
+        </div>
+        <div class="step-nav">
+          <button type="button" class="btn back" data-back>← Voltar</button>
+        </div>
+      </section>
+      </div><!-- /viewPatient -->
+
+      <!-- ================= FRENTE DO PROFISSIONAL ================= -->
+      <div id="viewPro" style="display:none;">
+        <div class="card" style="margin-top:22px;">
+          <h2>Painel do profissional</h2>
+          <p class="hint"><strong>Você está na área do profissional.</strong> Importe a ficha que o paciente enviou (arquivo <strong>.mapa</strong> ou código colado) para visualizar o questionário e as fotos marcadas, rodar a análise automática e emitir o diagnóstico provável final. Nada é salvo em servidor: a ficha só existe aqui enquanto esta página estiver aberta.</p>
+          <div class="group">
+            <label class="f"><span>Cole o código completo da ficha ou a mensagem completa do paciente</span>
+              <textarea id="proCodeIn" style="min-height:90px; font-size:.78rem;" placeholder="Cole aqui o código longo que começa com MAPA1. — ou a mensagem inteira que o paciente colou no WhatsApp, que a ferramenta encontra o código dentro dela…"></textarea>
+            </label>
+            <p class="hint" style="margin-top:8px;"><strong>Atenção:</strong> o código de <strong>10 caracteres</strong> é só o identificador para conferência — ele não contém respostas nem fotos, por isso <strong>não abre a ficha sozinho</strong>. Para abrir, é preciso o <strong>código completo (MAPA1.…)</strong> ou o <strong>arquivo .mapa</strong>. Se o paciente só informou os 10 caracteres, peça a ele o arquivo ou o código completo.</p>
+          </div>
+          <div class="finish-actions">
+            <button type="button" class="btn primary" id="proImportCodeBtn">Abrir ficha pelo código completo</button>
+            <label class="btn back" for="proFileIn" style="cursor:pointer;">Importar arquivo .mapa</label>
+            <input type="file" id="proFileIn" accept=".mapa,.json,.txt" style="display:none;" />
+          </div>
+          <div class="form-msg" id="proMsg"></div>
+        </div>
+
+        <div id="proResult" style="display:none;">
+          <div class="card">
+            <h2 id="proPatientTitle">Paciente</h2>
+            <p class="hint" id="proPatientMeta"></p>
+            <div class="group" id="proProtocolWrap" style="display:none;">
+              <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:8px;">Código da ficha (10 caracteres)</span>
+              <span class="protocol-chip" id="proProtocolCode"></span>
+              <span style="font-size:.86rem; color:var(--ink-2); margin-left:8px;">Confira se é o mesmo código que o paciente informou.</span>
+            </div>
+            <div class="group"><div class="review-box" id="proAnswers"></div></div>
+          </div>
+
+          <div class="card">
+            <h3>Fotos do paciente</h3>
+            <div class="photo-grid" id="proPhotoGrid"></div>
+            <div class="empty-note" id="proPhotoEmpty" style="display:none;">O paciente não enviou fotos nesta ficha.</div>
+          </div>
+
+          <div class="card">
+            <h3>Biblioteca de evidências — base do motor de IA</h3>
+            <p class="hint">Deposite aqui os documentos que o motor de IA deve usar como referência ao elaborar o diagnóstico provável: livros, estudos, diretrizes e evidências. Envie o arquivo em texto (<strong>.txt</strong> ou <strong>.md</strong>) ou cole o trecho principal. Os documentos ficam guardados <strong>apenas neste navegador, enquanto esta página estiver aberta</strong> — nada sai da ferramenta nem vai para servidor. A base interna do M.A.P.A. já traz referências de partida, marcadas abaixo.</p>
+            <div class="group grid c2">
+              <label class="f"><span>Título do documento</span><input type="text" id="refTitulo" placeholder="Ex.: Diretriz de dor lombar — capítulo 3" /></label>
+              <label class="f"><span>Fonte / autor / ano</span><input type="text" id="refFonte" placeholder="Ex.: NICE, 2020 · ou Autor et al., 2023" /></label>
+            </div>
+            <div class="group grid c2">
+              <label class="f"><span>Tipo</span>
+                <select id="refTipo"><option>Estudo / artigo</option><option>Livro / capítulo</option><option>Diretriz clínica</option><option>Evidência / revisão</option><option>Outro documento</option></select>
+              </label>
+              <label class="f"><span>Arquivo de texto (.txt, .md)</span>
+                <label class="btn back" for="refFileIn" style="cursor:pointer; width:100%;">Carregar arquivo de texto</label>
+                <input type="file" id="refFileIn" accept=".txt,.md,.csv,text/plain,text/markdown" style="display:none;" />
+              </label>
+            </div>
+            <div class="group">
+              <label class="f"><span>Texto / trecho principal do documento</span>
+                <textarea id="refTexto" style="min-height:110px;" placeholder="Cole aqui o trecho que deve servir de referência (conclusões, critérios diagnósticos, recomendações…). Se carregou um arquivo, o texto dele aparece aqui."></textarea>
+              </label>
+            </div>
+            <div class="finish-actions">
+              <button type="button" class="btn primary" id="refAddBtn">Adicionar à biblioteca</button>
+            </div>
+            <div class="form-msg" id="refMsg"></div>
+            <div id="refList"></div>
+          </div>
+
+          <div class="card">
+            <h3>Motor de IA — diagnóstico provável</h3>
+            <p class="hint">O motor cruza as respostas do paciente, os pontos marcados nas fotos e os padrões relatados com os documentos da <strong>Biblioteca de evidências</strong> acima e elabora o texto do diagnóstico provável, citando as referências que sustentam cada hipótese. Serve como ponto de partida e deve ser validado na avaliação presencial.</p>
+            <div class="finish-actions">
+              <button type="button" class="btn primary" id="runAnalysisBtn">Elaborar diagnóstico provável com IA</button>
+            </div>
+            <div class="group" id="analysisWrap" style="display:none;">
+              <div class="review-box" id="analysisBox" style="max-height:none;"></div>
+            </div>
+            <div class="group">
+              <label class="f"><span>Sua revisão e observações clínicas</span>
+                <textarea id="proReview" placeholder="Ajuste as hipóteses, acrescente achados da avaliação presencial, testes realizados…"></textarea>
+              </label>
+            </div>
+            <div class="group">
+              <label class="f"><span>Diagnóstico provável final</span>
+                <textarea id="proFinalDx" style="min-height:72px;" placeholder="Ex.: Dor lombar mecânica por sobrecarga postural sentada prolongada, com sensibilização de glúteo médio direito…"></textarea>
+              </label>
+            </div>
+            <div class="group">
+              <label class="f"><span>Conduta proposta</span>
+                <textarea id="proPlan" style="min-height:72px;" placeholder="Ex.: reeducação postural, fortalecimento de cadeia posterior, ajustes de ergonomia, reavaliação em 4 semanas…"></textarea>
+              </label>
+            </div>
+            <div class="finish-actions">
+              <button type="button" class="btn pain" id="dlLaudoBtn">Emitir laudo em PDF</button>
+            </div>
+          </div>
+        </div>
+      </div><!-- /viewPro -->
+
+      <footer class="foot">
+        <strong>M.A.P.A.</strong> · Método de Avaliação Postural e do Movimento · Cyan Lopes — Diagnóstico de Movimento e Biomecânica aplicada à performance sem dor · Sousa – PB
+      </footer>
+    </div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var $$ = function(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); };
+
+/* ============ MODE TOGGLE ============ */
+var modeNotePatient = "<strong>Área do paciente.</strong> Nada é salvo em servidor: suas respostas ficam apenas neste navegador até você gerar a ficha no final e enviá-la ao profissional.";
+var modeNotePro = "<strong>Área do profissional.</strong> Nada é salvo em servidor: a ficha do paciente é lida apenas neste navegador, enquanto esta página estiver aberta.";
+function setMode(pro){
+  $("viewPatient").style.display = pro ? "none" : "";
+  $("viewPro").style.display = pro ? "" : "none";
+  $("modePatient").classList.toggle("on", !pro);
+  $("modePro").classList.toggle("on", pro);
+  document.querySelector(".progress-card").style.display = pro ? "none" : "";
+  $("modeNote").innerHTML = pro ? modeNotePro : modeNotePatient;
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+$("modePatient").addEventListener("click", function(){ setMode(false); });
+$("modePro").addEventListener("click", function(){ setMode(true); });
+
+/* ============ STEPS ============ */
+var STEP_NAMES = ["Seus dados","História da dor","Suas fotos","Corpo e mente","Postura diária","Revisão e envio"];
+var currentStep = 1, totalSteps = 6;
+var dotsWrap = $("stepsDots");
+STEP_NAMES.forEach(function(name, i){
+  var b = document.createElement("button");
+  b.type = "button"; b.textContent = (i+1) + ". " + name; b.dataset.goto = i+1;
+  b.addEventListener("click", function(){ goStep(i+1); });
+  dotsWrap.appendChild(b);
+});
+function goStep(n){
+  currentStep = Math.max(1, Math.min(totalSteps, n));
+  $$(".step").forEach(function(s){ s.classList.toggle("on", +s.dataset.step === currentStep); });
+  $$("#stepsDots button").forEach(function(b, i){
+    b.classList.toggle("on", i+1 === currentStep);
+    b.classList.toggle("done", i+1 < currentStep);
+  });
+  $("progressTitle").textContent = "Etapa " + currentStep + " de " + totalSteps + " — " + STEP_NAMES[currentStep-1];
+  var pct = Math.round(currentStep/totalSteps*100);
+  $("progressPct").textContent = pct + "%";
+  $("progressBar").style.width = pct + "%";
+  if(currentStep === 6) renderReview();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+$$("[data-next]").forEach(function(b){ b.addEventListener("click", function(){
+  if(currentStep === 1 && !$("f_nome").value.trim()){
+    $("f_nome").focus(); $("f_nome").style.borderColor = "var(--pain)";
+    return;
+  }
+  if(currentStep === 2 && !$("d_queixa").value.trim()){
+    $("d_queixa").focus(); $("d_queixa").style.borderColor = "var(--pain)";
+    return;
+  }
+  goStep(currentStep+1);
+});});
+$$("[data-back]").forEach(function(b){ b.addEventListener("click", function(){ goStep(currentStep-1); }); });
+
+/* sliders */
+$("d_intensidade").addEventListener("input", function(){ $("dorVal").textContent = this.value; });
+$("p_estresse").addEventListener("input", function(){ $("stressVal").textContent = this.value; });
+
+/* ============ HELPERS ============ */
+function val(id){ var el = $(id); return el ? el.value.trim() : ""; }
+function chips(name){
+  return $$('[data-chips="'+name+'"] input:checked').map(function(i){ return i.value; });
+}
+function radio(name){
+  var el = document.querySelector('[data-radios="'+name+'"] input:checked');
+  return el ? el.value : "";
+}
+
+/* ============ MAPA DE CALOR (desenho sobre as fotos) ============ */
+function drawHeat(ctx, strokes, W, H){
+  ctx.clearRect(0,0,W,H);
+  ctx.globalCompositeOperation = "lighter";
+  strokes.forEach(function(st){
+    var op = (st.opacity == null ? 1 : st.opacity);
+    st.pts.forEach(function(p){
+      var r = st.size * (W/400) * 1.6;
+      var g = ctx.createRadialGradient(p.x*W, p.y*H, 0, p.x*W, p.y*H, r);
+      g.addColorStop(0, "rgba(229,57,53," + (0.16*op) + ")");
+      g.addColorStop(0.45, "rgba(255,110,40," + (0.12*op) + ")");
+      g.addColorStop(0.75, "rgba(255,190,50," + (0.07*op) + ")");
+      g.addColorStop(1, "rgba(255,190,50,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x*W, p.y*H, r, 0, Math.PI*2); ctx.fill();
+    });
+  });
+  ctx.globalCompositeOperation = "source-over";
+}
+
+/* ============ PHOTOS ============ */
+var PHOTO_SLOTS = [
+  { key:"frente",  label:"Foto de frente",  sub:"corpo inteiro, de frente" },
+  { key:"costas",  label:"Foto de costas",  sub:"corpo inteiro, de costas" },
+  { key:"latDir",  label:"Foto lateral — lado direito", sub:"perfil direito" },
+  { key:"latEsq",  label:"Foto lateral — lado esquerdo", sub:"perfil esquerdo" }
+];
+var photos = {}; /* key -> {img: dataURL, strokes:[], pins:[{x,y}]} relative coords */
+var photoGrid = $("photoGrid");
+PHOTO_SLOTS.forEach(function(slot){
+  var wrap = document.createElement("div");
+  wrap.className = "photo-slot";
+  wrap.innerHTML =
+    '<header><strong>'+slot.label+'</strong><span>'+slot.sub+'</span></header>' +
+    '<label class="photo-drop" id="drop_'+slot.key+'">' +
+      '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>' +
+      'Toque para enviar a foto<small>câmera ou galeria do celular</small>' +
+      '<input type="file" accept="image/*" id="file_'+slot.key+'" style="display:none;" />' +
+    '</label>' +
+    '<div class="photo-view" id="view_'+slot.key+'" style="display:none;"><img id="img_'+slot.key+'" alt="'+slot.label+'" /><canvas id="cv_'+slot.key+'" width="800" height="1000"></canvas></div>' +
+    '<div class="photo-actions" id="act_'+slot.key+'">' +
+      '<button type="button" class="save" data-photo-save="'+slot.key+'">Salvar marcações</button>' +
+      '<button type="button" data-photo-clear="'+slot.key+'">Limpar marcações</button>' +
+      '<button type="button" data-photo-remove="'+slot.key+'">Trocar foto</button>' +
+    '</div>' +
+    '<div class="photo-status" id="status_'+slot.key+'"></div>';
+  photoGrid.appendChild(wrap);
+  $("file_"+slot.key).addEventListener("change", function(){
+    var f = this.files && this.files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      downscale(reader.result, 900, function(dataUrl){
+        photos[slot.key] = { img: dataUrl, strokes: [], pins: [], saved: false, savedImg: null };
+        showPhoto(slot.key);
+      });
+    };
+    reader.readAsDataURL(f);
+  });
+});
+function downscale(dataUrl, maxW, cb){
+  var img = new Image();
+  img.onload = function(){
+    var scale = Math.min(1, maxW / img.naturalWidth);
+    var c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    cb(c.toDataURL("image/jpeg", 0.82));
+  };
+  img.src = dataUrl;
+}
+function showPhoto(key){
+  var p = photos[key];
+  $("drop_"+key).style.display = "none";
+  var view = $("view_"+key), img = $("img_"+key), cv = $("cv_"+key);
+  view.style.display = "";
+  img.src = p.img;
+  img.onload = function(){
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    drawPhotoCanvas(key);
+  };
+  $("act_"+key).classList.add("show");
+  updatePhotoStatus(key);
+}
+function drawPhotoCanvas(key){
+  var p = photos[key]; if(!p) return;
+  var cv = $("cv_"+key), ctx = cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  drawHeat(ctx, p.strokes, cv.width, cv.height);
+  p.pins.forEach(function(pin, i){
+    var x = pin.x * cv.width, y = pin.y * cv.height, r = cv.width * 0.022 + 6;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+    ctx.fillStyle = "#D9481F"; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(i+1), x, y+1);
+  });
+}
+/* Ferramentas integradas às fotos */
+var photoState = { tool: "pin" };
+function updateBrushPreview(){
+  var size = +$("photoBrushSize").value;
+  var op = +$("photoBrushOpacity").value;
+  $("photoBrushOpacityVal").textContent = op + "%";
+  var c = $("brushPreviewCircle");
+  c.style.width = size + "px"; c.style.height = size + "px";
+  c.style.background = "rgba(217,72,31," + (0.45 * op/100) + ")";
+  c.style.borderColor = "rgba(217,72,31," + Math.max(0.25, op/100) + ")";
+}
+$("photoBrushSize").addEventListener("input", updateBrushPreview);
+$("photoBrushOpacity").addEventListener("input", updateBrushPreview);
+updateBrushPreview();
+$$(".tool-btn[data-ptool]").forEach(function(b){
+  b.addEventListener("click", function(){
+    photoState.tool = b.dataset.ptool;
+    $$(".tool-btn[data-ptool]").forEach(function(x){ x.classList.toggle("on", x === b); });
+  });
+});
+function updatePhotoStatus(key){
+  var p = photos[key], el = $("status_"+key);
+  if(!el) return;
+  if(!p){ el.className = "photo-status"; el.textContent = ""; return; }
+  el.classList.add("show");
+  if(p.saved){
+    el.classList.add("saved");
+    el.textContent = "✓ Marcações salvas e registradas nesta foto.";
+  } else {
+    el.classList.remove("saved");
+    el.textContent = (p.pins.length || p.strokes.length)
+      ? "Marcações ainda não salvas — toque em “Salvar marcações” para gravar os desenhos na imagem."
+      : "Marque os pontos da dor sobre a foto e depois toque em “Salvar marcações”.";
+  }
+}
+function touchPhoto(key){
+  var p = photos[key]; if(!p) return;
+  if(p.saved) p.saved = false;
+  updatePhotoStatus(key);
+}
+PHOTO_SLOTS.forEach(function(slot){
+  setTimeout(function(){
+    var cv = $("cv_"+slot.key);
+    var viewEl = $("view_"+slot.key);
+    var cursor = document.createElement("div");
+    cursor.className = "brush-cursor";
+    viewEl.appendChild(cursor);
+    function showCursor(pt){
+      if(photoState.tool === "pin"){ cursor.style.display = "none"; return; }
+      var d = +$("photoBrushSize").value * 2;
+      cursor.style.width = d + "px"; cursor.style.height = d + "px";
+      cursor.style.left = (pt.x * 100) + "%"; cursor.style.top = (pt.y * 100) + "%";
+      var op = photoState.tool === "brush" ? (+$("photoBrushOpacity").value)/100 : 0.6;
+      cursor.style.background = "rgba(217,72,31," + (0.30 * op) + ")";
+      cursor.style.borderColor = "rgba(217,72,31," + Math.max(0.3, op) + ")";
+      cursor.style.display = "block";
+    }
+    function hideCursor(){ cursor.style.display = "none"; }
+    var drawingP = false, stroke = null, dragPin = null;
+    function pos(e){
+      var r = cv.getBoundingClientRect();
+      return { x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height };
+    }
+    cv.addEventListener("pointerdown", function(e){
+      var p = photos[slot.key]; if(!p) return;
+      e.preventDefault();
+      var pt = pos(e);
+      showCursor(pt);
+      if(photoState.tool === "pin"){
+        dragPin = null;
+        for(var i=0;i<p.pins.length;i++){
+          if(Math.hypot(p.pins[i].x-pt.x, p.pins[i].y-pt.y) < 0.055){ dragPin = p.pins[i]; break; }
+        }
+        if(dragPin){ cv.setPointerCapture(e.pointerId); }
+        else { p.pins.push(pt); touchPhoto(slot.key); }
+      } else if(photoState.tool === "brush"){
+        drawingP = true; stroke = { size: +$("photoBrushSize").value * 1.6, opacity: (+$("photoBrushOpacity").value)/100, pts:[pt] };
+        p.strokes.push(stroke);
+        cv.setPointerCapture(e.pointerId);
+        touchPhoto(slot.key);
+      } else if(photoState.tool === "eraser"){
+        p.pins = p.pins.filter(function(q){ return Math.hypot(q.x-pt.x, q.y-pt.y) > 0.06; });
+        p.strokes = p.strokes.filter(function(st){ return !st.pts.some(function(q){ return Math.hypot(q.x-pt.x, q.y-pt.y) < 0.06; }); });
+        touchPhoto(slot.key);
+      }
+      drawPhotoCanvas(slot.key);
+    });
+    cv.addEventListener("pointermove", function(e){
+      showCursor(pos(e));
+      if(dragPin){
+        var pt = pos(e);
+        dragPin.x = Math.max(0, Math.min(1, pt.x));
+        dragPin.y = Math.max(0, Math.min(1, pt.y));
+        touchPhoto(slot.key);
+        drawPhotoCanvas(slot.key);
+        return;
+      }
+      if(!drawingP || !stroke) return;
+      stroke.pts.push(pos(e));
+      drawPhotoCanvas(slot.key);
+    });
+    ["pointerup","pointercancel"].forEach(function(ev){ cv.addEventListener(ev, function(){ drawingP = false; stroke = null; dragPin = null; }); });
+    cv.addEventListener("pointerleave", hideCursor);
+  }, 0);
+});
+document.addEventListener("click", function(e){
+  var sav = e.target.closest("[data-photo-save]");
+  if(sav){
+    var skey = sav.dataset.photoSave;
+    var sp = photos[skey];
+    if(sp){
+      sav.textContent = "Salvando…";
+      photoComposite(skey, function(url){
+        if(url){ sp.savedImg = url; sp.saved = true; }
+        sav.textContent = "Salvar marcações";
+        updatePhotoStatus(skey);
+      });
+    }
+  }
+  var clr = e.target.closest("[data-photo-clear]");
+  if(clr){
+    var p = photos[clr.dataset.photoClear];
+    if(p){ p.strokes = []; p.pins = []; p.savedImg = null; touchPhoto(clr.dataset.photoClear); drawPhotoCanvas(clr.dataset.photoClear); }
+  }
+  var rem = e.target.closest("[data-photo-remove]");
+  if(rem){
+    var key = rem.dataset.photoRemove;
+    delete photos[key];
+    $("view_"+key).style.display = "none";
+    $("act_"+key).classList.remove("show");
+    $("drop_"+key).style.display = "";
+    $("file_"+key).value = "";
+    updatePhotoStatus(key);
+  }
+});
+
+/* ============ CÓDIGO DA FICHA — 10 caracteres alfanuméricos + especiais ============ */
+function gerarCodigoProtocolo(){
+  var letras = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
+  var numeros = "23456789";
+  var especiais = "!@#$%&*?";
+  var todos = letras + numeros + especiais;
+  function sorteia(conjunto){
+    if(window.crypto && window.crypto.getRandomValues){
+      var buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return conjunto[buf[0] % conjunto.length];
+    }
+    return conjunto[Math.floor(Math.random() * conjunto.length)];
+  }
+  /* garante ao menos 1 letra, 1 número e 1 caractere especial */
+  var chars = [sorteia(letras), sorteia(numeros), sorteia(especiais)];
+  while(chars.length < 10) chars.push(sorteia(todos));
+  /* embaralha */
+  for(var i = chars.length - 1; i > 0; i--){
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = chars[i]; chars[i] = chars[j]; chars[j] = t;
+  }
+  return chars.join("");
+}
+var codigoAtual = gerarCodigoProtocolo();
+
+/* ============ FICHA: COLETA ============ */
+function buildFicha(){
+  var ficha = {
+    app: "MAPA", versao: 2,
+    codigo: codigoAtual,
+    enviadoEm: new Date().toISOString(),
+    paciente: {
+      nome: val("f_nome"), whatsapp: val("f_whats"), idade: val("f_idade"),
+      sexo: val("f_sexo"), profissao: val("f_profissao"), cidade: val("f_cidade"),
+      objetivo: val("f_objetivo")
+    },
+    dor: {
+      queixa: val("d_queixa"), tempo: val("d_tempo"), inicio: val("d_inicio"),
+      intensidade: +$("d_intensidade").value,
+      tipo: chips("d_tipo"), frequencia: radio("d_frequencia"),
+      irradia: radio("d_irradia"), irradiaOnde: val("d_irradia_onde"),
+      piora: chips("d_piora"), melhora: chips("d_melhora"),
+      tratamentos: chips("d_tratamentos"), exames: val("d_exames"),
+      historico: val("d_historico"), saude: val("d_saude")
+    },
+    mapa: { alfinetes: [], calor: { front: [], back: [], side: [] } },
+    fotos: {},
+    psicossocial: {
+      sono: radio("p_sono"), horasSono: radio("p_horas_sono"),
+      estresse: +$("p_estresse").value, medoMovimento: radio("p_medo"),
+      impacto: radio("p_impacto"), humor: radio("p_humor"),
+      expectativa: radio("p_expectativa"), contexto: val("p_contexto")
+    },
+    postura: {
+      trabalho: radio("t_trabalho"), horasSentado: radio("t_sentado"),
+      tela: radio("t_tela"), pausas: radio("t_pausas"), dormir: radio("t_dormir"),
+      atividade: radio("t_atividade"), atividades: val("t_atividades"),
+      habitos: chips("t_habitos")
+    }
+  };
+  Object.keys(photos).forEach(function(k){
+    ficha.fotos[k] = { img: photos[k].img, strokes: photos[k].strokes, pins: photos[k].pins, imgFinal: photos[k].savedImg || null, marcacoesSalvas: !!photos[k].saved };
+  });
+  return ficha;
+}
+function lista(arr){ return arr && arr.length ? arr.join("; ") : "—"; }
+function linha(rotulo, valor){ return rotulo + ": " + (valor ? valor : "—"); }
+function fichaTexto(f){
+  var L = [];
+  L.push("FICHA M.A.P.A. — AVALIAÇÃO DE MOVIMENTO E POSTURA");
+  if(f.codigo) L.push("Código da ficha: " + f.codigo);
+  L.push("Preenchida em: " + new Date(f.enviadoEm).toLocaleString("pt-BR"));
+  L.push("");
+  L.push("== DADOS DO PACIENTE ==");
+  L.push(linha("Nome", f.paciente.nome));
+  L.push(linha("WhatsApp", f.paciente.whatsapp));
+  L.push(linha("Idade", f.paciente.idade) + "   " + linha("Sexo", f.paciente.sexo));
+  L.push(linha("Profissão", f.paciente.profissao));
+  L.push(linha("Cidade", f.paciente.cidade));
+  L.push(linha("Objetivo", f.paciente.objetivo));
+  L.push("");
+  L.push("== DESCRIÇÃO E HISTÓRIA DA DOR ==");
+  L.push(linha("Queixa principal", f.dor.queixa));
+  L.push(linha("Há quanto tempo", f.dor.tempo));
+  L.push(linha("Como começou", f.dor.inicio));
+  L.push("Intensidade hoje: " + f.dor.intensidade + "/10");
+  L.push(linha("Tipo de dor", lista(f.dor.tipo)));
+  L.push(linha("Frequência", f.dor.frequencia));
+  L.push(linha("Irradiação", f.dor.irradia + (f.dor.irradiaOnde ? " — " + f.dor.irradiaOnde : "")));
+  L.push(linha("Piora com", lista(f.dor.piora)));
+  L.push(linha("Melhora com", lista(f.dor.melhora)));
+  L.push(linha("Tratamentos anteriores", lista(f.dor.tratamentos)));
+  L.push(linha("Exames", f.dor.exames));
+  L.push(linha("Remédios / cirurgias / lesões", f.dor.historico));
+  L.push(linha("Outras condições de saúde", f.dor.saude));
+  L.push("");
+  L.push("== FOTOS E MARCAÇÕES ==");
+  var nomesFotos = Object.keys(f.fotos).map(function(k){
+    return {frente:"Frente", costas:"Costas", latDir:"Lateral direita", latEsq:"Lateral esquerda"}[k] || k;
+  });
+  L.push("Fotos enviadas: " + (nomesFotos.length ? nomesFotos.join(", ") : "nenhuma"));
+  var marcadas = Object.keys(f.fotos).filter(function(k){ return (f.fotos[k].pins && f.fotos[k].pins.length) || (f.fotos[k].strokes && f.fotos[k].strokes.length); });
+  L.push("Fotos com pontos ou áreas de dor marcados pelo paciente: " + marcadas.length);
+  var salvas = Object.keys(f.fotos).filter(function(k){ return f.fotos[k].imgFinal; }).length;
+  if(salvas) L.push("Fotos com marcações salvas e gravadas na imagem: " + salvas);
+  L.push("");
+  L.push("== PSICOFÍSICO E SOCIAL ==");
+  L.push(linha("Sono", f.psicossocial.sono));
+  L.push(linha("Horas de sono", f.psicossocial.horasSono));
+  L.push("Estresse: " + f.psicossocial.estresse + "/10");
+  L.push(linha("Medo de movimento", f.psicossocial.medoMovimento));
+  L.push(linha("Impacto da dor na vida", f.psicossocial.impacto));
+  L.push(linha("Humor", f.psicossocial.humor));
+  L.push(linha("Expectativa de melhora", f.psicossocial.expectativa));
+  L.push(linha("Contexto", f.psicossocial.contexto));
+  L.push("");
+  L.push("== PADRÕES POSTURAIS DO DIA A DIA ==");
+  L.push(linha("Trabalho", f.postura.trabalho));
+  L.push(linha("Horas sentado/dia", f.postura.horasSentado));
+  L.push(linha("Tempo de tela (cabeça baixa)", f.postura.tela));
+  L.push(linha("Pausas durante o dia", f.postura.pausas));
+  L.push(linha("Posição de dormir", f.postura.dormir));
+  L.push(linha("Atividade física", f.postura.atividade));
+  L.push(linha("Atividades praticadas", f.postura.atividades));
+  L.push(linha("Hábitos posturais", lista(f.postura.habitos)));
+  return L.join("\n");
+}
+function renderReview(){
+  $("reviewBox").textContent = fichaTexto(buildFicha());
+}
+
+/* ============ CODIFICAÇÃO DA FICHA ============ */
+function encodeFicha(obj){
+  return "MAPA1." + btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+}
+/* O código de 10 caracteres é só o identificador (protocolo) da ficha:
+   ele não carrega respostas nem fotos, por isso nunca abre a ficha sozinho.
+   Quem abre a ficha é o código completo (MAPA1.…) ou o arquivo .mapa. */
+function ehSoCodigoCurto(texto){
+  var t = (texto || "").trim();
+  if(!t || t.length > 20) return false;
+  if(t.indexOf("MAPA1") >= 0 || t.indexOf("{") >= 0) return false;
+  /* 10 caracteres do padrão do protocolo (letras, números e símbolos), com ou sem espaços */
+  return /^[A-Za-z0-9!@#$%&*?]{10}$/.test(t.replace(/\s+/g, ""));
+}
+function extrairCodigoCompleto(texto){
+  /* Aceita o código puro, o código quebrado em linhas pelo WhatsApp e a
+     mensagem inteira colada pelo paciente (encontra o MAPA1.… dentro dela). */
+  var t = String(texto || "").replace(/^\uFEFF/, "");
+  /* continuações só entram se forem trechos longos (linhas quebradas na cópia),
+     para um texto curto depois do código não corromper a leitura */
+  var m = t.match(/MAPA1\.[A-Za-z0-9+/=_-]+(?:\s*[A-Za-z0-9+/=_-]{20,})*/);
+  if(m) return "MAPA1." + m[0].slice(6).replace(/\s+/g, "");
+  return t.trim();
+}
+function decodeFicha(raw){
+  var code = extrairCodigoCompleto(raw);
+  if(code.indexOf("MAPA1.") === 0){
+    var payload = code.slice(6).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+    while(payload.length % 4) payload += "=";
+    try { return JSON.parse(decodeURIComponent(escape(atob(payload)))); }
+    catch(e){
+      var err = new Error("codigo-incompleto");
+      err.codigoIncompleto = true;
+      throw err;
+    }
+  }
+  /* arquivo .mapa ou JSON colado como texto */
+  return JSON.parse(code);
+}
+function downloadBlob(blob, filename){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+function nomeArquivo(f){
+  var n = (f.paciente.nome || "paciente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").toLowerCase();
+  return "ficha-mapa-" + n + ".mapa";
+}
+
+/* ============ EXPORTAR IMAGENS DO MAPA / FOTOS ============ */
+function photoComposite(key, cb){
+  var p = photos[key]; if(!p) return cb(null);
+  var img = new Image();
+  img.onload = function(){
+    var c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    var ctx = c.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    drawHeat(ctx, p.strokes, c.width, c.height);
+    p.pins.forEach(function(pin, i){
+      var x = pin.x*c.width, y = pin.y*c.height, r = c.width*0.022 + 6;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+      ctx.fillStyle = "#D9481F"; ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(i+1), x, y+1);
+    });
+    cb(c.toDataURL("image/jpeg", 0.85));
+  };
+  img.onerror = function(){ cb(null); };
+  img.src = p.img;
+}
+
+/* ============ PDF (paciente) ============ */
+function gerarPdfFicha(f, cb){
+  if(!window.jspdf || !window.jspdf.jsPDF){ cb(false); return; }
+  try {
+    var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
+    var W = 210, M = 16, y = 18;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(17);
+    doc.setTextColor(14,124,116);
+    doc.text("Ficha M.A.P.A. — Avaliação de Movimento e Postura", M, y); y += 7;
+    doc.setFontSize(10.5); doc.setFont("helvetica", "normal"); doc.setTextColor(60,60,60);
+    var lines = doc.splitTextToSize(fichaTexto(f), W - M*2);
+    lines.forEach(function(ln){
+      if(y > 282){ doc.addPage(); y = 18; }
+      doc.text(ln, M, y); y += 5.2;
+    });
+    var keys = Object.keys(f.fotos);
+    function nextPhoto(i){
+      if(i >= keys.length){ doc.save(nomeArquivo(f).replace(".mapa",".pdf")); cb(true); return; }
+      var key = keys[i];
+      var saved = photos[key];
+      if(!saved){ return nextPhoto(i+1); }
+      var comFoto = function(dataUrl){
+        if(dataUrl){
+          doc.addPage();
+          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
+          doc.text("Foto — " + ({frente:"Frente",costas:"Costas",latDir:"Lateral direita",latEsq:"Lateral esquerda"})[key], M, 18);
+          var img2 = new Image();
+          img2.onload = function(){
+            var w = 150, h = w * img2.naturalHeight / img2.naturalWidth;
+            if(h > 250){ h = 250; w = h * img2.naturalWidth / img2.naturalHeight; }
+            doc.addImage(dataUrl, "JPEG", (W-w)/2, 26, w, h);
+            nextPhoto(i+1);
+          };
+          img2.src = dataUrl;
+        } else nextPhoto(i+1);
+      };
+      if(saved.savedImg) comFoto(saved.savedImg);
+      else photoComposite(key, comFoto);
+    }
+    nextPhoto(0);
+  } catch(e){ cb(false); }
+}
+
+/* ============ ENVIO (paciente) ============ */
+var fichaAtual = null;
+$("sendBtn").addEventListener("click", function(){
+  var msg = $("sendMsg");
+  msg.className = "form-msg";
+  if(!$("f_nome").value.trim()){
+    msg.classList.add("err");
+    msg.textContent = "Falta o seu nome — volte à etapa 1 para preencher.";
+    goStep(1); return;
+  }
+  if(!$("consentBox").checked){
+    msg.classList.add("err");
+    msg.textContent = "Marque a autorização acima para gerar a sua ficha.";
+    return;
+  }
+  fichaAtual = buildFicha();
+  /* versão leve das fotos para o código copiável: reduz a foto original E a foto
+     com as marcações gravadas — sem isso o código ficava gigante, era truncado
+     no envio e a foto chegava quebrada (fundo escuro) ao profissional */
+  var leve = JSON.parse(JSON.stringify(fichaAtual));
+  var keys = Object.keys(leve.fotos);
+  var done = 0;
+  function finish(){
+    $("protocolCode").textContent = fichaAtual.codigo || codigoAtual;
+    $("fichaCode").value = encodeFicha(leve);
+    $("fichaOut").style.display = "";
+    msg.classList.add("ok");
+    msg.textContent = "Avaliação registrada! Atenção: o código de 10 caracteres acima é só a identificação da ficha — ele sozinho não abre sua avaliação. Envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código completo junto.";
+    $("fichaOut").scrollIntoView({ behavior:"smooth", block:"center" });
+  }
+  if(!keys.length) return finish();
+  keys.forEach(function(k){
+    var foto = leve.fotos[k];
+    var fonte = foto.imgFinal || foto.img;
+    downscale(fonte, 480, function(small){
+      if(foto.imgFinal){
+        /* a imagem com as marcações gravadas passa a ser a foto da ficha leve:
+           o profissional vê a foto real já com os marcadores, em um único arquivo de imagem */
+        foto.img = small;
+        foto.imgFinal = small;
+      } else {
+        foto.img = small;
+      }
+      if(++done === keys.length) finish();
+    });
+  });
+});
+$("dlFichaBtn").addEventListener("click", function(){
+  if(!fichaAtual) return;
+  downloadBlob(new Blob([JSON.stringify(fichaAtual)], {type:"application/json"}), nomeArquivo(fichaAtual));
+});
+$("copyCodeBtn").addEventListener("click", function(){
+  var ta = $("fichaCode");
+  ta.select(); ta.setSelectionRange(0, ta.value.length);
+  function ok(){ $("copyCodeBtn").textContent = "Código completo copiado ✓"; setTimeout(function(){ $("copyCodeBtn").textContent = "Copiar só o código completo da ficha"; }, 2500); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(ta.value).then(ok, function(){ document.execCommand("copy"); ok(); });
+  } else { document.execCommand("copy"); ok(); }
+});
+$("copyShareMsgBtn").addEventListener("click", function(){
+  if(!fichaAtual) return;
+  var btn = $("copyShareMsgBtn");
+  var textoMsg =
+    "Minha ficha M.A.P.A. está pronta.\n" +
+    "Código de identificação (10 caracteres, para conferência): " + (fichaAtual.codigo || codigoAtual) + "\n\n" +
+    "Código completo da ficha (cole no painel do profissional para abrir):\n" +
+    $("fichaCode").value;
+  function okMsg(){ btn.textContent = "Mensagem copiada ✓ — agora cole no WhatsApp"; setTimeout(function(){ btn.textContent = "Copiar mensagem completa para o WhatsApp"; }, 3000); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(textoMsg).then(okMsg, function(){
+      var ta = $("fichaCode"); var original = ta.value; ta.value = textoMsg; ta.select(); document.execCommand("copy"); ta.value = original; okMsg();
+    });
+  } else {
+    var ta2 = $("fichaCode"); var original = ta2.value; ta2.value = textoMsg; ta2.select(); document.execCommand("copy"); ta2.value = original; okMsg();
+  }
+});
+$("dlPdfBtn").addEventListener("click", function(){
+  if(!fichaAtual) return;
+  gerarPdfFicha(fichaAtual, function(okPdf){
+    if(!okPdf){
+      downloadBlob(new Blob(["<!doctype html><meta charset='utf-8'><pre style='font-family:sans-serif; white-space:pre-wrap;'>" +
+        fichaTexto(fichaAtual).replace(/</g,"&lt;") + "</pre>"], {type:"text/html"}),
+        nomeArquivo(fichaAtual).replace(".mapa",".html"));
+    }
+  });
+});
+
+/* ============ PAINEL DO PROFISSIONAL ============ */
+var proFicha = null, proView = "front";
+function proMsgShow(text, okFlag){
+  var m = $("proMsg");
+  m.className = "form-msg " + (okFlag ? "ok" : "err");
+  m.textContent = text;
+}
+function drawAnnotCanvas(ctx, strokes, pins, W, H){
+  drawHeat(ctx, strokes || [], W, H);
+  (pins || []).forEach(function(pin, i){
+    var x = (pin.x <= 1 ? pin.x : pin.x/100) * W;
+    var y = (pin.y <= 1 ? pin.y : pin.y/100) * H;
+    var r = W * 0.035 + 5;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+    ctx.fillStyle = "#D9481F"; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(pin.id || (i+1)), x, y+1);
+  });
+}
+function escHtml(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+  });
+}
+function renderProPhotos(){
+  var grid = $("proPhotoGrid"); grid.innerHTML = "";
+  var keys = Object.keys(proFicha.fotos || {});
+  $("proPhotoEmpty").style.display = keys.length ? "none" : "";
+  keys.forEach(function(k){
+    var f = proFicha.fotos[k];
+    var nPins = (f.pins || []).length, nAreas = (f.strokes || []).length;
+    var box = document.createElement("div");
+    box.className = "photo-slot";
+    box.innerHTML = '<header><strong>' + ({frente:"Foto de frente",costas:"Foto de costas",latDir:"Foto lateral — direita",latEsq:"Foto lateral — esquerda"})[k] + '</strong></header>' +
+      '<div class="photo-view" style="margin:0 14px;"><img alt="Foto do paciente — ' + k + '" /><canvas width="800" height="1000" style="display:none;"></canvas></div>' +
+      '<div class="photo-caption">' +
+        (f.imgFinal ? "Foto com as marcações já gravadas na imagem pelo paciente." : "Foto original com os marcadores desenhados por cima.") +
+        ' Pontos marcados: ' + nPins + ' · Áreas pintadas: ' + nAreas + '.' +
+      '</div>';
+    grid.appendChild(box);
+    var view = box.querySelector(".photo-view");
+    var img = box.querySelector("img"), cv = box.querySelector("canvas");
+    /* Ordem de tentativa: 1) imagem com marcações gravadas; 2) foto original.
+       Se a primeira fonte estiver corrompida/truncada, tenta a outra antes de desistir. */
+    var fontes = [];
+    if(f.imgFinal) fontes.push({ src: f.imgFinal, gravada: true });
+    if(f.img && f.img !== f.imgFinal) fontes.push({ src: f.img, gravada: false });
+    if(!fontes.length) fontes.push({ src: f.img || f.imgFinal || "", gravada: !!f.imgFinal });
+    var tentativa = 0;
+    function falhou(){
+      tentativa++;
+      if(tentativa < fontes.length){ carregar(); return; }
+      /* nenhuma fonte carregou: mostra aviso claro em vez de fundo preto com marcadores soltos */
+      view.style.display = "none";
+      var err = document.createElement("div");
+      err.className = "photo-error";
+      err.textContent = "A imagem desta foto não pôde ser exibida (o código pode ter sido copiado incompleto). Os marcadores existem na ficha — peça ao paciente o arquivo .mapa, que traz as fotos completas.";
+      box.insertBefore(err, box.querySelector(".photo-caption"));
+    }
+    function carregar(){
+      var atual = fontes[tentativa];
+      var desenhar = function(){
+        if(!img.naturalWidth){ falhou(); return; }
+        if(atual.gravada){
+          cv.style.display = "none"; /* marcadores já estão gravados na imagem */
+        } else {
+          cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+          cv.style.display = "";
+          var ctx = cv.getContext("2d");
+          ctx.clearRect(0, 0, cv.width, cv.height);
+          drawAnnotCanvas(ctx, f.strokes, f.pins, cv.width, cv.height);
+        }
+      };
+      img.onload = desenhar;
+      img.onerror = falhou;
+      img.src = atual.src;
+      if(img.complete && img.naturalWidth) desenhar();
+    }
+    carregar();
+  });
+}
+function carregarFicha(f){
+  if(!f || !f.paciente || !f.dor) throw new Error("formato inválido");
+  proFicha = f;
+  proView = "front";
+  $("proResult").style.display = "";
+  $("proPatientTitle").textContent = f.paciente.nome || "Paciente";
+  $("proPatientMeta").textContent =
+    [f.paciente.idade ? f.paciente.idade + " anos" : "", f.paciente.sexo, f.paciente.profissao, f.paciente.cidade,
+     f.paciente.whatsapp ? "WhatsApp: " + f.paciente.whatsapp : "",
+     "Ficha preenchida em " + new Date(f.enviadoEm).toLocaleString("pt-BR")].filter(Boolean).join(" · ");
+  if(f.codigo){
+    $("proProtocolWrap").style.display = "";
+    $("proProtocolCode").textContent = f.codigo;
+  } else {
+    $("proProtocolWrap").style.display = "none";
+  }
+  $("proAnswers").textContent = fichaTexto(f);
+  renderProPhotos();
+  $("analysisWrap").style.display = "none";
+  $("proReview").value = ""; $("proFinalDx").value = ""; $("proPlan").value = "";
+  proMsgShow("Ficha importada com sucesso. Role para ver as fotos e rodar a análise.", true);
+  $("proResult").scrollIntoView({ behavior:"smooth" });
+}
+$("proImportCodeBtn").addEventListener("click", function(){
+  var bruto = $("proCodeIn").value;
+  if(!bruto.trim()){
+    proMsgShow("Cole primeiro o código completo da ficha (MAPA1.…) ou a mensagem completa que o paciente enviou.", false);
+    return;
+  }
+  if(ehSoCodigoCurto(bruto)){
+    proMsgShow("Você colou apenas o código de 10 caracteres (" + bruto.trim() + "). Ele é só o identificador da ficha, para conferência — não contém as respostas nem as fotos, por isso não abre a ficha sozinho. Peça ao paciente o arquivo .mapa ou o código completo (o código longo que começa com MAPA1.) e cole aqui.", false);
+    return;
+  }
+  try { carregarFicha(decodeFicha(bruto)); }
+  catch(e){
+    if(e && e.codigoIncompleto){
+      proMsgShow("O código completo foi colado incompleto ou quebrado na cópia — parte dele se perdeu no caminho. Peça ao paciente o arquivo .mapa (é a forma mais segura) ou que copie o código completo de novo, sem cortar o final.", false);
+    } else {
+      proMsgShow("Não consegui ler esse conteúdo. Confira se é o código completo da ficha (começa com MAPA1.), a mensagem completa do paciente ou o conteúdo de um arquivo .mapa.", false);
+    }
+  }
+});
+$("proFileIn").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    try { carregarFicha(decodeFicha(String(reader.result))); }
+    catch(e){ proMsgShow("Não consegui ler esse arquivo. Confira se é a ficha .mapa gerada pela ferramenta — o código de 10 caracteres, sozinho, não é um arquivo de ficha.", false); }
+  };
+  reader.readAsText(file);
+});
+
+/* ============ BIBLIOTECA DE EVIDÊNCIAS (base do motor de IA) ============ */
+/* Documentos de referência do profissional: ficam apenas na memória desta
+   página aberta (sem servidor, nada sai da ferramenta). O motor de IA cruza
+   o conteúdo da ficha com as palavras-chave destes documentos. */
+var refDocs = [
+  { titulo:"Dor lombar inespecífica — manter-se ativo e evitar repouso prolongado",
+    tipo:"Diretriz clínica", fonte:"NICE NG59 · ACP, 2017", interna:true,
+    texto:"Na dor lombar inespecífica sem sinais de alerta, as diretrizes recomendam manter a atividade, evitar repouso prolongado no leito, usar exercício e terapia manual como primeira linha e investigar fatores psicossociais que mantêm a dor. Dor que piora sentado por tempo prolongado e melhora com movimento leve sugere componente mecânico postural.",
+    palavras:["lombar","coluna","sentado","repouso","movimento","postural","ciática","perna"] },
+  { titulo:"Cefaleia tensional e sobrecarga cervical",
+    tipo:"Evidência / revisão", fonte:"Classificação ICHD-3 — International Headache Society, 2018", interna:true,
+    texto:"A cefaleia tensional está associada à tensão e à sensibilidade da musculatura pericraniana e cervical. Sobrecarga postural do pescoço, flexão cervical mantida em telas e estresse aumentam a rigidez cervical. Processos inflamatórios e tensionais na coluna, como a hérnia de disco, podem atuar como fator secundário que aumenta a tensão muscular cervical e desencadeia a cefaleia.",
+    palavras:["cabeça","cefaleia","cervical","pescoço","trapézio","tensão","tela","estresse","hérnia","disco"] },
+  { titulo:"Modelo do medo-evitação e cronificação da dor",
+    tipo:"Estudo / artigo", fonte:"Vlaeyen & Linton, 2000 — modelo fear-avoidance", interna:true,
+    texto:"O medo da dor e a evitação de movimentos (cinesiofobia) levam ao descondicionamento, à incapacidade e à cronificação. Identificar evitação, catastrofização e baixa expectativa de melhora orienta a conduta para exposição gradual ao movimento e educação em dor.",
+    palavras:["medo","evita","evitação","cinesiofobia","parou de treinar","cronificação","expectativa"] },
+  { titulo:"Sono e dor — relação bidirecional",
+    tipo:"Estudo / artigo", fonte:"Finan, Goodin & Smith — Sleep, 2013", interna:true,
+    texto:"Sono ruim e dor se reforçam mutuamente: noites mal dormidas aumentam a sensibilidade à dor no dia seguinte e reduzem a resposta ao tratamento. Sono fragmentado e poucas horas de sono são fatores de sensibilização que devem entrar na leitura do quadro.",
+    palavras:["sono","dorme","dormir","acorda","cansado","noite"] },
+  { titulo:"Controle de quadril e dor no joelho (valgo dinâmico)",
+    tipo:"Evidência / revisão", fonte:"Revisões de biomecânica do membro inferior", interna:true,
+    texto:"Déficit de força e controle do quadril (glúteo médio) está associado ao valgo dinâmico do joelho e à sobrecarga patelofemoral, com piora típica ao agachar, descer escadas e correr. A avaliação deve incluir a cadeia completa quadril, joelho, tornozelo e pé, e não apenas o joelho isolado.",
+    palavras:["joelho","agachar","agachamento","quadril","glúteo","valgo","perna","corrida"] }
+];
+var REF_STOP = ["para","com","que","uma","uns","umas","dos","das","por","pelo","pela","como","mais","muito","quando","onde","isso","esse","essa","este","esta","seu","sua","seus","suas","dor","dores","paciente","deve","devem","ser","são","foi","não","sim","ao","aos","em","no","na","nos","nas","do","da","de","e","o","a","os","as","um","se","já","também","sobre","entre","após","pode","podem","está","estão"];
+function refKeywords(texto, titulo){
+  var freq = {};
+  (titulo + " " + texto).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9à-ÿ ]/gi, " ").split(/\s+/).forEach(function(w){
+      if(w.length >= 4 && REF_STOP.indexOf(w) < 0) freq[w] = (freq[w] || 0) + 1;
+    });
+  return Object.keys(freq).sort(function(a,b){ return freq[b]-freq[a]; }).slice(0, 14);
+}
+function refMsgShow(text, okFlag){
+  var m = $("refMsg");
+  m.className = "form-msg " + (okFlag ? "ok" : "err");
+  m.textContent = text;
+}
+function renderRefList(){
+  var wrap = $("refList"); wrap.innerHTML = "";
+  if(!refDocs.length){
+    wrap.innerHTML = '<div class="empty-note">Nenhum documento na biblioteca. Adicione o primeiro acima.</div>';
+    return;
+  }
+  refDocs.forEach(function(d, idx){
+    var item = document.createElement("div");
+    item.className = "ref-item";
+    item.innerHTML =
+      '<div class="ref-head"><strong></strong>' +
+      '<span class="ref-tag' + (d.interna ? '' : ' user') + '">' + (d.interna ? "Base interna" : "Seu documento") + '</span>' +
+      (d.interna ? '' : '<button type="button" class="del" data-ref-del="' + idx + '" aria-label="Remover documento">✕</button>') +
+      '</div>' +
+      '<div class="ref-meta"></div>' +
+      '<div class="ref-keys"></div>';
+    item.querySelector("strong").textContent = d.titulo;
+    item.querySelector(".ref-meta").textContent = d.tipo + (d.fonte ? " · " + d.fonte : "");
+    item.querySelector(".ref-keys").textContent = "Palavras-chave do cruzamento: " + (d.palavras || []).join(", ");
+    wrap.appendChild(item);
+  });
+}
+$("refFileIn").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    $("refTexto").value = String(reader.result || "").slice(0, 60000);
+    if(!$("refTitulo").value.trim()) $("refTitulo").value = file.name.replace(/\.[^.]+$/, "");
+    refMsgShow("Arquivo carregado no campo de texto. Confira e toque em “Adicionar à biblioteca”.", true);
+  };
+  reader.onerror = function(){ refMsgShow("Não consegui ler esse arquivo. Cole o texto manualmente no campo abaixo do título.", false); };
+  reader.readAsText(file);
+});
+$("refAddBtn").addEventListener("click", function(){
+  var titulo = $("refTitulo").value.trim();
+  var texto = $("refTexto").value.trim();
+  if(!titulo){ refMsgShow("Dê um título ao documento antes de adicionar.", false); $("refTitulo").focus(); return; }
+  if(texto.length < 40){ refMsgShow("Cole um trecho com pelo menos algumas linhas — é dele que o motor de IA tira as palavras-chave e as citações.", false); $("refTexto").focus(); return; }
+  refDocs.push({
+    titulo: titulo, tipo: $("refTipo").value, fonte: $("refFonte").value.trim(),
+    texto: texto.slice(0, 60000), palavras: refKeywords(texto, titulo), interna: false
+  });
+  $("refTitulo").value = ""; $("refFonte").value = ""; $("refTexto").value = ""; $("refFileIn").value = "";
+  renderRefList();
+  refMsgShow("Documento adicionado à biblioteca. Ele já entra no cruzamento da próxima análise.", true);
+});
+document.addEventListener("click", function(e){
+  var del = e.target.closest("[data-ref-del]");
+  if(del){
+    refDocs.splice(+del.dataset.refDel, 1);
+    renderRefList();
+  }
+});
+renderRefList();
+
+/* Cruzamento ficha × biblioteca: devolve as referências mais relevantes */
+function cruzarReferencias(f){
+  var corpus = [
+    f.dor.queixa, lista(f.dor.tipo), f.dor.irradiaOnde, lista(f.dor.piora), lista(f.dor.melhora),
+    f.dor.exames, f.dor.historico, f.postura.trabalho, lista(f.postura.habitos),
+    f.psicossocial.sono, f.psicossocial.medoMovimento, f.psicossocial.contexto, f.paciente.objetivo
+  ].join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  var achados = [];
+  refDocs.forEach(function(d){
+    var pontos = 0, termos = [];
+    (d.palavras || []).forEach(function(p){
+      var pn = p.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      if(pn.length >= 4 && corpus.indexOf(pn) >= 0){ pontos++; termos.push(p); }
+    });
+    if(pontos > 0) achados.push({ doc: d, pontos: pontos, termos: termos });
+  });
+  achados.sort(function(a,b){ return b.pontos - a.pontos; });
+  return achados.slice(0, 3);
+}
+function trechoDaReferencia(d, termos){
+  /* devolve a frase do documento que contém um dos termos encontrados */
+  var frases = (d.texto || "").split(/(?<=[.!?])\s+/);
+  for(var i = 0; i < frases.length; i++){
+    var fl = frases[i].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    for(var j = 0; j < termos.length; j++){
+      var tn = termos[j].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      if(tn.length >= 4 && fl.indexOf(tn) >= 0) return frases[i].trim();
+    }
+  }
+  return (d.texto || "").slice(0, 220).trim();
+}
+
+/* ============ ANÁLISE AUTOMÁTICA ============ */
+function gerarAnalise(f){
+  var L = [];
+  var dor = f.dor, psi = f.psicossocial, pos = f.postura;
+  L.push("PRÉ-DIAGNÓSTICO AUTOMÁTICO — M.A.P.A.");
+  L.push("Hipóteses geradas a partir do questionário, das fotos marcadas e dos padrões relatados. Validar na avaliação presencial.");
+  L.push("");
+  L.push("SÍNTESE DOS SINTOMAS");
+  L.push("• Queixa: " + (dor.queixa || "—"));
+  L.push("• Tempo de evolução: " + (dor.tempo || "—") + " · Início: " + (dor.inicio || "—"));
+  L.push("• Intensidade atual: " + dor.intensidade + "/10 · Frequência: " + (dor.frequencia || "—"));
+  L.push("• Característica da dor: " + lista(dor.tipo));
+  L.push("• Irradiação: " + (dor.irradia || "—") + (dor.irradiaOnde ? " — " + dor.irradiaOnde : ""));
+  var regioes = {};
+  f.mapa.alfinetes.forEach(function(p){
+    if(!regioes[p.regiao] || p.intensidade > regioes[p.regiao]) regioes[p.regiao] = p.intensidade;
+  });
+  var regList = Object.keys(regioes).map(function(r){ return r + " (" + regioes[r] + "/10)"; });
+  L.push("• Regiões de dor (fichas antigas com mapa): " + (regList.length ? regList.join("; ") : "ver os pontos e áreas marcados nas fotos do paciente"));
+  L.push("• Agravantes: " + lista(dor.piora) + " · Alívio: " + lista(dor.melhora));
+  L.push("");
+  L.push("PADRÕES ASSOCIADOS");
+  var padroes = [];
+  if(/sentad/i.test(pos.trabalho) || /6 a 8|Mais de 8/.test(pos.horasSentado || ""))
+    padroes.push("permanência prolongada sentado (" + (pos.horasSentado || "tempo elevado") + "/dia), com pausas: " + (pos.pausas || "—").toLowerCase());
+  if(/em pé/i.test(pos.trabalho)) padroes.push("permanência prolongada em pé no trabalho");
+  if(/dirigindo/i.test(pos.trabalho)) padroes.push("posição sentada dirigindo por longos períodos");
+  if(/esforço|peso/i.test(pos.trabalho)) padroes.push("esforço físico e levantamento de peso na rotina");
+  if(/3 horas/.test(pos.tela || "")) padroes.push("uso prolongado de tela com a cabeça baixa (flexão cervical mantida)");
+  if(padroes.length) padroes.forEach(function(p){ L.push("• Postura/rotina: " + p); });
+  if(psi.sono && /mal|dor atrapalha/i.test(psi.sono)) L.push("• Sono prejudicado: " + psi.sono.toLowerCase() + " (" + (psi.horasSono || "—").toLowerCase() + "/noite) — fator de sensibilização central da dor");
+  if(psi.estresse >= 7) L.push("• Estresse elevado (" + psi.estresse + "/10) — amplificador psicofísico da percepção dolorosa");
+  if(psi.medoMovimento && !/Não evito/.test(psi.medoMovimento)) L.push("• Comportamento de evitação por medo da dor (cinesiofobia): " + psi.medoMovimento.toLowerCase() + " — risco de descondicionamento e cronificação");
+  if(psi.impacto && /bastante|impede/i.test(psi.impacto)) L.push("• Alto impacto funcional: " + psi.impacto.toLowerCase());
+  (pos.habitos || []).forEach(function(h){ L.push("• Hábito postural: " + h.toLowerCase()); });
+  L.push("");
+  L.push("HIPÓTESES — PROVÁVEL CAUSA");
+  var hip = [];
+  var tem = function(txt){ return regList.join(" ").toLowerCase().indexOf(txt) >= 0 || (dor.queixa || "").toLowerCase().indexOf(txt) >= 0; };
+  if(tem("lombar") || tem("glúteo") || tem("coluna"))
+    hip.push("Sobrecarga mecânica da coluna lombar" + (/sentad/i.test(pos.trabalho) || /6 a 8|Mais de 8/.test(pos.horasSentado||"") ? ", associada à permanência prolongada sentado e à rigidez da cadeia posterior/quadril" : "") + " — padrão compatível com dor lombar mecânica postural, com possível participação de glúteo médio e musculatura estabilizadora do quadril.");
+  if(tem("cervical") || tem("pescoço") || tem("cabeça") || tem("trapézio") || tem("escapular"))
+    hip.push("Sobrecarga cervical e cintura escapular" + (/3 horas/.test(pos.tela||"") ? ", associada à flexão cervical mantida pelo uso de telas" : "") + " — compatível com síndrome postural cervical, tensão de trapézio superior e fraqueza de flexores profundos do pescoço; a tensão cervical sustentada pode irradiar para a cabeça (cefaleia tensional).");
+  if(tem("ombro"))
+    hip.push("Disfunção da cintura escapular / complexo do ombro — avaliar controle escapular, manguito rotador e mobilidade torácica na avaliação presencial.");
+  if(tem("joelho"))
+    hip.push("Sobrecarga do joelho" + (dor.piora.indexOf("Agachar") >= 0 ? ", agravada no agachamento" : "") + " — provável componente de déficit de controle de quadril (valgo dinâmico) e/ou sobrecarga patelofemoral; avaliar cadeia completa quadril–joelho–tornozelo.");
+  if(tem("quadril"))
+    hip.push("Disfunção da articulação do quadril / complexo lombo-pélvico — avaliar mobilidade de quadril, força de glúteos e controle lombo-pélvico.");
+  if(tem("tornozelo") || tem("pé") || tem("panturrilha") || tem("perna"))
+    hip.push("Sobrecarga de tornozelo/pé ou cadeia posterior — avaliar mobilidade de tornozelo, apoio plantar e flexibilidade de panturrilha/isquiotibiais.");
+  if(dor.irradia && /Sim/.test(dor.irradia) && (dor.tipo.indexOf("Choque") >= 0 || dor.tipo.indexOf("Formigamento") >= 0 || dor.tipo.indexOf("Dormência") >= 0 || dor.tipo.indexOf("Queimação") >= 0))
+    hip.push("Componente neural associado: dor irradiada com característica neuropática (choque/formigamento/dormência) — investigar envolvimento radicular ou sensibilização neural no exame físico.");
+  if(/Mais de 1 ano|6 meses a 1 ano|3 a 6 meses/.test(dor.tempo || ""))
+    hip.push("Quadro com tempo de evolução prolongado (" + dor.tempo.toLowerCase() + ") — considerar componente de sensibilização e fatores psicossociais na manutenção da dor, não apenas o tecido local.");
+  if(!hip.length)
+    hip.push("Disfunção mecânica regional compatível com os pontos marcados nas fotos — a correlação com a cadeia cinética completa (postura adotada, padrões de movimento e rotina) deve ser confirmada nos testes da avaliação presencial.");
+  hip.push("Leitura pela cadeia cinética (Método M.A.P.A.): o ponto da dor nem sempre é a causa — correlacionar os pontos marcados com os desvios visíveis nas fotos (alinhamento de cabeça, ombros, pelve, joelhos e pés) e com os padrões posturais relatados antes de fechar o diagnóstico.");
+  hip.forEach(function(h, i){ L.push((i+1) + ". " + h); });
+  L.push("");
+  L.push("SINAIS DE ALERTA A VERIFICAR NA AVALIAÇÃO");
+  var alertas = [];
+  if(dor.piora.indexOf("À noite") >= 0) alertas.push("dor que piora à noite — confirmar se acorda o paciente e se há outros sintomas sistêmicos");
+  if(/queda ou acidente/i.test(dor.inicio || "")) alertas.push("início traumático — descartar lesão estrutural");
+  if(dor.tipo.indexOf("Dormência") >= 0 || dor.tipo.indexOf("Formigamento") >= 0) alertas.push("formigamento/dormência relatados — testar força, reflexos e sensibilidade; perda de força progressiva ou alteração de esfíncteres exige encaminhamento médico");
+  if(!alertas.length) alertas.push("nenhum sinal de alerta evidente nas respostas — confirmar verbalmente na anamnese presencial");
+  alertas.forEach(function(a){ L.push("• " + a); });
+  L.push("");
+  L.push("CRUZAMENTO COM A BIBLIOTECA DE EVIDÊNCIAS");
+  var refs = cruzarReferencias(f);
+  if(refs.length){
+    refs.forEach(function(r, i){
+      L.push((i+1) + ". " + r.doc.titulo + " (" + r.doc.tipo + (r.doc.fonte ? " — " + r.doc.fonte : "") + ")");
+      L.push("   Termos do caso encontrados na referência: " + r.termos.join(", ") + ".");
+      L.push("   Trecho de apoio: “" + trechoDaReferencia(r.doc, r.termos) + "”");
+    });
+  } else {
+    L.push("Nenhum documento da biblioteca cruzou com os termos deste caso. Adicione referências com palavras em comum com a queixa (região do corpo, postura, hábitos) para enriquecer o cruzamento.");
+  }
+  L.push("");
+  L.push("TEXTO DO DIAGNÓSTICO PROVÁVEL — ELABORADO PELO MOTOR M.A.P.A.");
+  L.push(textoDiagnosticoIA(f, hip, refs));
+  return L.join("\n");
+}
+
+/* Texto corrido do diagnóstico provável, cruzando ficha + hipóteses + evidências */
+function textoDiagnosticoIA(f, hip, refs){
+  var dor = f.dor, psi = f.psicossocial, pos = f.postura;
+  var partes = [];
+  var abertura = "Paciente " + (f.paciente.idade ? "de " + f.paciente.idade + " anos " : "") +
+    "apresenta " + (dor.queixa ? "“" + dor.queixa + "”" : "queixa de dor") +
+    ", com evolução de " + (dor.tempo ? dor.tempo.toLowerCase() : "tempo não informado") +
+    ", início " + (dor.inicio ? dor.inicio.toLowerCase() : "não informado") +
+    " e intensidade atual de " + dor.intensidade + "/10";
+  if(dor.tipo && dor.tipo.length) abertura += ", de característica " + dor.tipo.join(", ").toLowerCase();
+  if(dor.irradia && /Sim/.test(dor.irradia)) abertura += ", com irradiação" + (dor.irradiaOnde ? " para " + dor.irradiaOnde : "");
+  abertura += ".";
+  partes.push(abertura);
+  if(hip.length){
+    partes.push("A leitura do conjunto — respostas, pontos marcados nas fotos e padrões relatados — aponta como hipótese principal: " +
+      hip[0].charAt(0).toLowerCase() + hip[0].slice(1));
+    if(hip.length > 1) partes.push("Hipóteses associadas a considerar na avaliação presencial: " + hip.slice(1, 3).join(" "));
+  }
+  var contexto = [];
+  if(/sentad/i.test(pos.trabalho) || /6 a 8|Mais de 8/.test(pos.horasSentado || "")) contexto.push("a permanência prolongada sentado (" + (pos.horasSentado || "tempo elevado") + "/dia)");
+  if(/em pé/i.test(pos.trabalho)) contexto.push("a permanência prolongada em pé");
+  if(/3 horas/.test(pos.tela || "")) contexto.push("o uso prolongado de telas com a cabeça baixa");
+  if(psi.sono && /mal|dor atrapalha/i.test(psi.sono)) contexto.push("o sono prejudicado (" + psi.sono.toLowerCase() + ")");
+  if(psi.estresse >= 7) contexto.push("o estresse elevado (" + psi.estresse + "/10)");
+  if(psi.medoMovimento && !/Não evito/.test(psi.medoMovimento)) contexto.push("a evitação de movimentos por medo da dor");
+  if(contexto.length) partes.push("Fatores que sustentam e mantêm o quadro: " + contexto.join("; ") + " — é sobre esse conjunto, e não só sobre o ponto da dor, que a conduta deve atuar (leitura de cadeia cinética do Método M.A.P.A.).");
+  if(refs && refs.length){
+    var cit = refs.map(function(r){ return "“" + r.doc.titulo + "” (" + (r.doc.fonte || r.doc.tipo) + ")"; }).join("; ");
+    partes.push("Esse raciocínio é sustentado pelas referências da biblioteca do profissional que cruzaram com este caso: " + cit + ". Os trechos de apoio estão na seção de cruzamento acima e devem ser conferidos no documento original.");
+  }
+  partes.push("Este texto é um pré-diagnóstico gerado automaticamente a partir das informações fornecidas pelo paciente e das referências depositadas pelo profissional; não substitui o exame físico e deve ser revisado antes de virar o diagnóstico provável final.");
+  return partes.join("\n\n");
+}
+$("runAnalysisBtn").addEventListener("click", function(){
+  if(!proFicha) return;
+  var txt = gerarAnalise(proFicha);
+  $("analysisBox").textContent = txt;
+  $("analysisWrap").style.display = "";
+  if(!$("proReview").value) $("proReview").value = txt;
+  if(!$("proFinalDx").value){
+    var marcador = "TEXTO DO DIAGNÓSTICO PROVÁVEL — ELABORADO PELO MOTOR M.A.P.A.";
+    var posTxt = txt.indexOf(marcador);
+    if(posTxt >= 0) $("proFinalDx").value = txt.slice(posTxt + marcador.length).trim();
+  }
+  $("analysisWrap").scrollIntoView({ behavior:"smooth", block:"center" });
+});
+$("dlLaudoBtn").addEventListener("click", function(){
+  if(!proFicha) return;
+  var f = proFicha;
+  var corpo =
+    "LAUDO M.A.P.A. — DIAGNÓSTICO DE MOVIMENTO E POSTURA\n" +
+    "Paciente: " + (f.paciente.nome || "—") + "\n" +
+    "Data da ficha: " + new Date(f.enviadoEm).toLocaleString("pt-BR") + "\n\n" +
+    fichaTexto(f) + "\n\n" +
+    "== PRÉ-DIAGNÓSTICO AUTOMÁTICO ==\n" + gerarAnalise(f) + "\n\n" +
+    "== REVISÃO DO PROFISSIONAL ==\n" + ($("proReview").value || "—") + "\n\n" +
+    "== DIAGNÓSTICO PROVÁVEL FINAL ==\n" + ($("proFinalDx").value || "—") + "\n\n" +
+    "== CONDUTA PROPOSTA ==\n" + ($("proPlan").value || "—") + "\n\n" +
+    "Profissional responsável: Cyan Lopes — Personal Trainer, especialista em Diagnóstico de Movimento e Biomecânica.";
+  if(window.jspdf && window.jspdf.jsPDF){
+    try {
+      var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
+      var W = 210, M = 16, y = 18;
+      doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.setTextColor(14,124,116);
+      doc.text("Laudo M.A.P.A. — Cyan Lopes", M, y); y += 8;
+      doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(50,50,50);
+      doc.splitTextToSize(corpo, W - M*2).forEach(function(ln){
+        if(y > 282){ doc.addPage(); y = 18; }
+        doc.text(ln, M, y); y += 5.2;
+      });
+      doc.save("laudo-mapa-" + (f.paciente.nome || "paciente").replace(/\s+/g,"-").toLowerCase() + ".pdf");
+      return;
+    } catch(e){ /* cai para o HTML abaixo */ }
+  }
+  downloadBlob(new Blob(["<!doctype html><meta charset='utf-8'><pre style='font-family:sans-serif; white-space:pre-wrap;'>" +
+    corpo.replace(/</g,"&lt;") + "</pre>"], {type:"text/html"}), "laudo-mapa.html");
+});
+
+goStep(1);
+})();
+</script>
+</body>
+</html>
