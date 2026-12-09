@@ -8,7 +8,23 @@
     <title>M.A.P.A. — Avaliação de Movimento e Postura</title>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none';" />
     <meta name="referrer" content="no-referrer" />
-    <script src="vendor/jspdf.umd.min.js"></script>
+    <meta name="description" content="Avaliação postural e de movimento do Cyan Lopes — conte a história da sua dor, marque nas suas fotos de postura e envie a ficha criptografada. Sem cadastro." />
+    <meta name="theme-color" content="#0E7C74" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="M.A.P.A. — Cyan Lopes" />
+    <meta property="og:title" content="M.A.P.A. — Avaliação de Movimento e Postura" />
+    <meta property="og:description" content="Conte a história da sua dor, marque nas suas fotos de postura e envie a ficha criptografada. Sem cadastro, direto no celular." />
+    <meta property="og:url" content="https://mapa-cyan.netlify.app/" />
+    <meta property="og:image" content="https://mapa-cyan.netlify.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="M.A.P.A. — Avaliação de Movimento e Postura" />
+    <meta name="twitter:description" content="Avaliação postural e de movimento — responda em casa, sem cadastro." />
+    <meta name="twitter:image" content="https://mapa-cyan.netlify.app/og-image.png" />
+    <script defer src="vendor/jspdf.umd.min.js"></script>
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
       body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
@@ -382,6 +398,9 @@
           <span>Leva cerca de 5 minutos</span>
           <span>6 etapas rápidas</span>
           <span>Preencha de onde estiver</span>
+        </div>
+        <div style="margin-top:18px;">
+          <button type="button" id="shareLinkBtn" style="background:rgba(255,255,255,.16); border:1.5px solid rgba(255,255,255,.55); color:#fff; border-radius:12px; padding:10px 16px; font-weight:700; cursor:pointer;">Compartilhar o link do M.A.P.A.</button>
         </div>
       </div>
     </header>

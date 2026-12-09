@@ -1306,5 +1306,28 @@ $("dlLaudoBtn").addEventListener("click", function(){
   });
 });
 
+/* ============ COMPARTILHAR O LINK (botão no topo) ============ */
+var shareBtn = $("shareLinkBtn");
+if(shareBtn){
+  shareBtn.addEventListener("click", function(){
+    var url = "https://mapa-cyan.netlify.app/";
+    var dados = { title: "M.A.P.A. — Avaliação de Movimento e Postura", text: "Avaliação postural e de movimento do Cyan Lopes — responda em casa, sem cadastro.", url: url };
+    function copiou(){
+      shareBtn.textContent = "Link copiado ✓ — agora cole onde quiser";
+      setTimeout(function(){ shareBtn.textContent = "Compartilhar o link do M.A.P.A."; }, 3500);
+    }
+    if(navigator.share){
+      navigator.share(dados).catch(function(){ /* usuário cancelou: não faz nada */ });
+    } else if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(copiou, copiou);
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = url; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); }catch(e){}
+      ta.remove(); copiou();
+    }
+  });
+}
+
 goStep(1);
 })();
