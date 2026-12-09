@@ -1,19 +1,70 @@
 # M.A.P.A. — Método de Avaliação Postural e do Movimento
 
-Ferramenta de coleta de dados para avaliação de movimento e postura — Cyan Lopes (@cyanlopes).
+**Ferramenta de avaliação postural e de movimento, criada por um personal trainer para seus pacientes — do questionário ao diagnóstico provável, com a ficha criptografada de ponta a ponta.**
 
-**Link público (pacientes, sem cadastro):** https://jucyanlopes-netizen.github.io/M.A.P.A./
+🔗 **Usar a ferramenta (pacientes, sem cadastro):** https://mapa-cyan.netlify.app/
+🌐 Link reserva: https://jucyanlopes-netizen.github.io/M.A.P.A./
+
+> Criado por **Cyan Lopes** — personal trainer, especialista em Diagnóstico de Movimento e Biomecânica aplicada à Performance sem DOR — [@cyanlopes](https://instagram.com/cyanlopes) · Sousa, PB.
+
+---
+
+## O problema que o M.A.P.A. resolve
+
+Quem sente dor nas costas, no joelho ou no pescoço raramente consegue explicar onde dói, há quanto tempo e o que piora — e o profissional, sem uma coleta estruturada, avalia no escuro.
+
+O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, no celular, e o profissional recebe uma ficha completa para avaliar junto com uma análise automática — e emitir o diagnóstico provável.
+
+## O que o paciente faz
+
+1. **Conta sua história** — onde dói, há quanto tempo, o que piora e o que alivia, cirurgias, lesões e remédios.
+2. **Fotografa a própria postura** — frente, costas e lado, com guia de como fotografar.
+3. **Marca a dor direto nas fotos** — alfinete para o ponto exato da dor e pincel em mapa de calor para a área, com ajuste de tamanho e transparência.
+4. **Responde sobre corpo, mente e rotina** — sono, estresse, medo de se movimentar e padrões posturais do dia a dia (trabalho sentado, telas, treino).
+5. **Envia a ficha criptografada** — nada fica salvo em servidor: a ficha sai do celular dele já cifrada, por WhatsApp ou arquivo.
+
+## O que o profissional recebe
+
+- A ficha completa, com respostas, fotos marcadas e o mapa de calor da dor.
+- **Análise automática** — sintomas, padrões associados, hipóteses de causa na cadeia cinética (quadril, joelho, tornozelo, coluna cervical e lombar), sinais de alerta e uma **Biblioteca de Evidências** com referências que o profissional deposita.
+- Espaço para revisão clínica e emissão do **diagnóstico provável em PDF (laudo)**.
+
+## Por que é diferente
+
+- **Privacidade por arquitetura, não por promessa:** não há servidor, banco de dados, login nem analytics. Os dados vivem só no navegador do paciente até ele enviar.
+- **Criptografia de ponta a ponta:** a ficha é cifrada no celular do paciente com **AES-GCM 256** e a chave é protegida com **RSA-OAEP 2048**. Só o profissional, com sua chave privada offline, consegue abrir. O código da ficha começa com `MAPA2.`.
+- **LGPD levada a sério:** dados de saúde são sensíveis (art. 11). Consentimento explícito, finalidade única, direito à exclusão e política de privacidade em `PRIVACIDADE.md`.
+- **Funciona sem instalar nada:** site estático, abre no navegador do celular, sem cadastro.
 
 ## Segurança
 
-- A ficha é **criptografada no navegador do paciente** (AES-GCM 256 + RSA-OAEP 2048) antes de virar código/arquivo (`MAPA2.…`). Só a chave pública está neste repositório.
-- A **chave privada nunca está aqui, nem no site** — fica offline com o profissional.
+- A **chave pública** está neste repositório — ela só cifra, e é feita para ser pública.
+- A **chave privada nunca está aqui, nem no site** — fica offline com o profissional. Sem ela, nem o profissional abre uma ficha `MAPA2`.
 - Impressão digital SHA-256 da chave pública (SPKI): `831940662e42accad53b7c422b44e5ae01d72ab1e54c2a3fa3684652eeb1bdc4`
-- Sem servidor, sem banco de dados, sem analytics e sem chamadas externas (jsPDF local, sem Google Fonts/CDN, CSP `default-src 'self'`).
-- **Nunca** poste ficha de paciente em Issue, PR ou comentário — veja `SECURITY.md`. Privacidade em `PRIVACIDADE.md`.
+- Sem chamadas externas: jsPDF hospedado localmente, sem Google Fonts ou CDN, com CSP `default-src 'self'`.
+- **Nunca** poste ficha de paciente em Issue, PR ou comentário — veja `SECURITY.md`.
 
-## Arquivos
+## Tecnologias
 
-- `index.html` — página (paciente + painel do profissional)
-- `mapa.js` — lógica da ferramenta
-- `vendor/jspdf.umd.min.js` — jsPDF 2.5.1, hospedado localmente
+- HTML + CSS + JavaScript puro (sem framework, sem build)
+- **WebCrypto API** — AES-GCM 256 + RSA-OAEP 2048, tudo no navegador
+- **jsPDF 2.5.1** hospedado localmente (`vendor/`) para o laudo em PDF
+- Hospedagem estática: **Netlify** (principal) e **GitHub Pages** (reserva), com HTTPS
+
+## Estrutura do projeto
+
+```
+index.html                  — página (paciente + painel do profissional)
+mapa.js                     — lógica da ferramenta, marcações e criptografia
+vendor/jspdf.umd.min.js     — jsPDF 2.5.1, hospedado localmente
+PRIVACIDADE.md              — política de privacidade (LGPD)
+SECURITY.md                 — como reportar vulnerabilidades
+```
+
+## Como rodar localmente
+
+Basta abrir o `index.html` no navegador — não precisa de servidor, instalação ou cadastro.
+
+---
+
+*O M.A.P.A. é uma ferramenta de apoio à avaliação profissional. O diagnóstico provável emitido é uma hipótese clínica a ser confirmada pelo profissional — não substitui a avaliação presencial.*
