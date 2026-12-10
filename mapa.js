@@ -378,10 +378,14 @@ document.addEventListener("click", function(e){
 });
 
 /* ============ CÓDIGO DA FICHA — 10 caracteres alfanuméricos + especiais ============ */
+/* Especiais seguros para digitar, copiar e colar no WhatsApp e em links:
+   sem % (vira %25 em link), sem & ? # (quebram endereço) e sem * (o
+   WhatsApp usa * para negrito). Só ! $ - _ . — o banco aceita um conjunto
+   maior, então códigos antigos com outros especiais continuam válidos. */
 function gerarCodigoProtocolo(){
   var letras = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
   var numeros = "23456789";
-  var especiais = "!@#$%&*?";
+  var especiais = "!$-_.";
   var todos = letras + numeros + especiais;
   function sorteia(conjunto){
     if(window.crypto && window.crypto.getRandomValues){
@@ -894,11 +898,17 @@ $("sendBtn").addEventListener("click", function(){
         window.__fichaGuardadaNoBanco = true;
         msg.textContent = "Avaliação registrada e guardada com segurança! Agora é só enviar o código de 10 caracteres acima no WhatsApp — o profissional digita o código no painel e a sua ficha abre. Não precisa mandar o código longo nem o arquivo.";
         if(hint) hint.innerHTML = "Guarde este código: <strong>é só com ele que o profissional abre a sua ficha</strong>. A ficha fica guardada cifrada por até 30 dias. O arquivo .mapa e o código completo aqui embaixo continuam valendo como reserva, caso o banco esteja fora do ar.";
+        var introOk = $("fichaOutIntro");
+        if(introOk) introOk.innerHTML = "Envie ao profissional <strong>só o código de 10 caracteres</strong> acima — é só com ele que a sua ficha abre no painel dele. <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong>";
       } else if(res.motivo === "banco-desativado"){
         msg.textContent = "Avaliação registrada e criptografada! O código de 10 caracteres acima é só a identificação da ficha — ele sozinho não abre sua avaliação. Envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código cifrado junto. Só o profissional, com a chave dele, consegue abrir.";
+        var introOff = $("fichaOutIntro");
+        if(introOff) introOff.innerHTML = "Envie a ficha ao profissional de uma destas formas (o arquivo ou o código cifrado — um dos dois é obrigatório). <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong>";
       } else {
         msg.textContent = "Avaliação registrada e criptografada! Não consegui guardar a ficha no banco agora — envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código cifrado junto. Só o profissional, com a chave dele, consegue abrir.";
         if(hint) hint.innerHTML = "Este código de 10 caracteres serve para o profissional <strong>conferir e identificar</strong> a sua ficha. Para o profissional abrir sua avaliação, envie junto o <strong>arquivo .mapa cifrado</strong> ou o <strong>código completo cifrado</strong> aqui embaixo.";
+        var introFalha = $("fichaOutIntro");
+        if(introFalha) introFalha.innerHTML = "O banco não guardou a ficha desta vez — envie a ficha ao profissional de uma destas formas (o arquivo ou o código cifrado — um dos dois é obrigatório). <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong>";
       }
     });
   }
