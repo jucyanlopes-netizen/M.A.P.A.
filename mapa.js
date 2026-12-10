@@ -60,7 +60,15 @@ $("d_intensidade").addEventListener("input", function(){ $("dorVal").textContent
 $("p_estresse").addEventListener("input", function(){ $("stressVal").textContent = this.value; });
 
 /* ============ HELPERS ============ */
-function val(id){ var el = $(id); return el ? el.value.trim() : ""; }
+/* Lê o valor aparado de um campo, com teto de segurança (5.000 caracteres):
+   nenhum campo livre do questionário precisa de mais que isso, e sem teto
+   um texto gigante colado infla o envelope cifrado até o limite do banco. */
+function val(id){ var el = $(id); return el ? el.value.trim().slice(0, 5000) : ""; }
+/* Idade: só número inteiro de 1 a 110; qualquer outra coisa vira vazio. */
+function normalizarIdade(s){
+  var n = parseInt(String(s || "").replace(/[^\d]/g, ""), 10);
+  return isFinite(n) ? String(Math.max(1, Math.min(110, n))) : "";
+}
 function chips(name){
   return $$('[data-chips="'+name+'"] input:checked').map(function(i){ return i.value; });
 }
@@ -157,6 +165,26 @@ function drawHeat(ctx, strokes, W, H){
   });
   ctx.globalCompositeOperation = "source-over";
 }
+/* Desenha um alfinete numerado no canvas — o mesmo desenho nos 3 lugares que
+   pintam alfinetes (pré-visualização, gravação na foto e painel). */
+function desenharAlfinete(ctx, x, y, r, rotulo){
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+  ctx.fillStyle = "#D9481F"; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(String(rotulo), x, y+1);
+}
+/* Amostra os pixels e diz se há conteúdo visível: mais de 2% dos pixels
+   amostrados mais claros que 14 em algum canal. */
+function amostraTemConteudo(d, passo){
+  var total = 0, claros = 0;
+  for(var i = 0; i < d.length; i += passo){
+    total++;
+    if(d[i] > 14 || d[i+1] > 14 || d[i+2] > 14) claros++;
+  }
+  return total > 0 && (claros / total) > 0.02;
+}
 
 /* Detecta se um canvas tem conteúdo visível (não é só preto/transparente).
    Protege contra a foto que sai preta: quando o navegador não consegue desenhar
@@ -168,13 +196,8 @@ function canvasTemConteudo(cv){
     if(!w || !h) return false;
     var ctx = cv.getContext("2d");
     var d = ctx.getImageData(0, 0, w, h).data;
-    var total = 0, claros = 0;
     var passo = Math.max(4, Math.floor((w*h) / 400)) * 4;
-    for(var i = 0; i < d.length; i += passo){
-      total++;
-      if(d[i] > 14 || d[i+1] > 14 || d[i+2] > 14) claros++;
-    }
-    return total > 0 && (claros / total) > 0.02;
+    return amostraTemConteudo(d, passo);
   }catch(e){ return true; /* se não der para verificar, não bloqueia */ }
 }
 /* Mesma verificação, a partir de uma imagem já carregada. */
@@ -185,12 +208,7 @@ function imagemTemConteudo(img, cb){
     var ctx = c.getContext("2d");
     ctx.drawImage(img, 0, 0, 48, 36);
     var d = ctx.getImageData(0, 0, 48, 36).data;
-    var total = 0, claros = 0;
-    for(var i = 0; i < d.length; i += 16){
-      total++;
-      if(d[i] > 14 || d[i+1] > 14 || d[i+2] > 14) claros++;
-    }
-    cb(total > 0 && (claros/total) > 0.02);
+    cb(amostraTemConteudo(d, 16));
   }catch(e){ cb(true); }
 }
 
@@ -201,6 +219,18 @@ var PHOTO_SLOTS = [
   { key:"latDir",  label:"Foto lateral — lado direito", sub:"perfil direito" },
   { key:"latEsq",  label:"Foto lateral — lado esquerdo", sub:"perfil esquerdo" }
 ];
+/* Rótulos das fotos em dois formatos: curto ("Frente") e longo ("Foto de frente").
+   Uma única fonte — antes o mesmo mapa era escrito 4 vezes no arquivo. */
+var PHOTO_LABELS = {
+  frente:  { curto:"Frente",           longo:"Foto de frente" },
+  costas:  { curto:"Costas",           longo:"Foto de costas" },
+  latDir:  { curto:"Lateral direita",  longo:"Foto lateral — direita" },
+  latEsq:  { curto:"Lateral esquerda", longo:"Foto lateral — esquerda" }
+};
+function rotuloFoto(k, longo){
+  var l = PHOTO_LABELS[k];
+  return l ? (longo ? l.longo : l.curto) : k;
+}
 var photos = {}; /* key -> {img: dataURL, strokes:[], pins:[{x,y}]} relative coords */
 var photoGrid = $("photoGrid");
 PHOTO_SLOTS.forEach(function(slot){
@@ -229,6 +259,20 @@ PHOTO_SLOTS.forEach(function(slot){
   $("file_"+slot.key).addEventListener("change", function(){
     var f = this.files && this.files[0];
     if(!f) return;
+    /* só imagem, e com teto de tamanho: sem isso um vídeo ou PDF renomeado
+       vira data URL crua na ficha e infla o envelope cifrado */
+    if(f.type && f.type.indexOf("image/") !== 0){
+      var st = $("status_"+slot.key);
+      st.className = "photo-status show"; st.textContent = "Esse arquivo não é uma imagem — escolha uma foto da câmera ou da galeria.";
+      this.value = "";
+      return;
+    }
+    if(f.size > 20 * 1024 * 1024){
+      var st2 = $("status_"+slot.key);
+      st2.className = "photo-status show"; st2.textContent = "Foto muito grande (limite de 20 MB) — escolha uma foto menor.";
+      this.value = "";
+      return;
+    }
     var reader = new FileReader();
     reader.onload = function(){
       downscale(reader.result, 900, function(dataUrl){
@@ -274,13 +318,7 @@ function drawPhotoCanvas(key){
   ctx.clearRect(0,0,cv.width,cv.height);
   drawHeat(ctx, p.strokes, cv.width, cv.height);
   p.pins.forEach(function(pin, i){
-    var x = pin.x * cv.width, y = pin.y * cv.height, r = cv.width * 0.022 + 6;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
-    ctx.fillStyle = "#D9481F"; ctx.fill();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(String(i+1), x, y+1);
+    desenharAlfinete(ctx, pin.x * cv.width, pin.y * cv.height, cv.width * 0.022 + 6, i+1);
   });
 }
 /* Ferramentas integradas às fotos */
@@ -441,14 +479,6 @@ function gerarCodigoProtocolo(){
   var letras = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
   var numeros = "23456789";
   var todos = letras + numeros;
-  function sorteia(conjunto){
-    var buf = new Uint32Array(1);
-    if(window.crypto && window.crypto.getRandomValues){
-      window.crypto.getRandomValues(buf);
-      return conjunto[buf[0] % conjunto.length];
-    }
-    return conjunto[Math.floor(Math.random() * conjunto.length)];
-  }
   function sorteiaIndice(n){
     if(window.crypto && window.crypto.getRandomValues){
       var b = new Uint32Array(1);
@@ -458,8 +488,8 @@ function gerarCodigoProtocolo(){
     return Math.floor(Math.random() * n);
   }
   /* garante ao menos 1 letra e 1 número */
-  var chars = [sorteia(letras), sorteia(numeros)];
-  while(chars.length < 10) chars.push(sorteia(todos));
+  var chars = [letras[sorteiaIndice(letras.length)], numeros[sorteiaIndice(numeros.length)]];
+  while(chars.length < 10) chars.push(todos[sorteiaIndice(todos.length)]);
   /* embaralha */
   for(var i = chars.length - 1; i > 0; i--){
     var j = sorteiaIndice(i + 1);
@@ -476,7 +506,7 @@ function buildFicha(){
     codigo: codigoAtual,
     enviadoEm: new Date().toISOString(),
     paciente: {
-      nome: val("f_nome"), whatsapp: val("f_whats"), idade: val("f_idade"),
+      nome: val("f_nome"), whatsapp: val("f_whats"), idade: normalizarIdade(val("f_idade")),
       sexo: val("f_sexo"), profissao: val("f_profissao"), cidade: val("f_cidade"),
       objetivo: val("f_objetivo")
     },
@@ -489,7 +519,7 @@ function buildFicha(){
       tratamentos: chips("d_tratamentos"), exames: val("d_exames"),
       historico: val("d_historico"), saude: val("d_saude")
     },
-    mapa: { alfinetes: [], calor: { front: [], back: [], side: [] } },
+    mapa: { alfinetes: [] }, /* alfinetes do mapa corporal antigo — só lido em fichas legadas */
     fotos: {},
     psicossocial: {
       sono: radio("p_sono"), horasSono: radio("p_horas_sono"),
@@ -542,7 +572,7 @@ function fichaTexto(f){
   L.push("");
   L.push("== FOTOS E MARCAÇÕES ==");
   var nomesFotos = Object.keys(f.fotos).map(function(k){
-    return {frente:"Frente", costas:"Costas", latDir:"Lateral direita", latEsq:"Lateral esquerda"}[k] || k;
+    return rotuloFoto(k);
   });
   L.push("Fotos enviadas: " + (nomesFotos.length ? nomesFotos.join(", ") : "nenhuma"));
   var marcadas = Object.keys(f.fotos).filter(function(k){ return (f.fotos[k].pins && f.fotos[k].pins.length) || (f.fotos[k].strokes && f.fotos[k].strokes.length); });
@@ -576,9 +606,6 @@ function renderReview(){
 }
 
 /* ============ CODIFICAÇÃO DA FICHA ============ */
-function encodeFicha(obj){
-  return "MAPA1." + btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
-}
 /* O código de 10 caracteres é a CHAVE da ficha: ele cifra (no envio) e
    abre (no painel). Com ele, o profissional busca a ficha no banco e
    descriptografa. Sem ele, o envelope é só ruído cifrado. */
@@ -655,9 +682,12 @@ function downloadBlob(blob, filename){
   document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
 }
+/* Nome seguro para arquivo: sem acentos, sem espaços, sem / \ .. etc. */
+function slugNome(n){
+  return (n || "paciente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").toLowerCase();
+}
 function nomeArquivo(f){
-  var n = (f.paciente.nome || "paciente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").toLowerCase();
-  return "ficha-mapa-" + n + ".mapa";
+  return "ficha-mapa-" + slugNome(f.paciente.nome) + ".mapa";
 }
 
 /* ============ EXPORTAR IMAGENS DO MAPA / FOTOS ============ */
@@ -679,13 +709,7 @@ function photoComposite(key, cb){
     }
     drawHeat(ctx, p.strokes, c.width, c.height);
     p.pins.forEach(function(pin, i){
-      var x = pin.x*c.width, y = pin.y*c.height, r = c.width*0.022 + 6;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
-      ctx.fillStyle = "#D9481F"; ctx.fill();
-      ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(String(i+1), x, y+1);
+      desenharAlfinete(ctx, pin.x*c.width, pin.y*c.height, c.width*0.022 + 6, i+1);
     });
     cb(c.toDataURL("image/jpeg", 0.85));
   };
@@ -718,7 +742,7 @@ function gerarPdfFicha(f, cb){
         if(dataUrl){
           doc.addPage();
           doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
-          doc.text("Foto — " + ({frente:"Frente",costas:"Costas",latDir:"Lateral direita",latEsq:"Lateral esquerda"})[key], M, 18);
+          doc.text("Foto — " + rotuloFoto(key), M, 18);
           var img2 = new Image();
           img2.onload = function(){
             var w = 150, h = w * img2.naturalHeight / img2.naturalWidth;
@@ -741,9 +765,9 @@ function gerarPdfFicha(f, cb){
    guarda é só o envelope cifrado — o servidor nunca vê respostas ou fotos.
    Com o banco ativo, o paciente só precisa enviar o código de 10 caracteres:
    o profissional digita o código no painel e a ficha abre, porque o código
-   é a chave que descriptografa (PBKDF2 + AES-GCM). Sem preencher
-   SUPABASE_URL e SUPABASE_ANON_KEY, a v4 se comporta como a v3 (arquivo
-   .mapa / código completo + código de 10 caracteres). A chave anon é pública
+   é a chave que descriptografa (PBKDF2 + AES-GCM). O banco está sempre ativo
+   nesta versão (URL e chave anon fixas); o arquivo .mapa / código completo
+   continua valendo como reserva se o banco falhar. A chave anon é pública
    por desenho: ela só permite guardar uma ficha cifrada e buscar por código
    exato — ela NÃO abre nenhuma ficha. Nunca coloque a chave service_role aqui.
    PROXY (v4.1, 10/dez/2026): o navegador NÃO fala direto com o Supabase —
@@ -849,6 +873,16 @@ function fmtHoraBloqueio(iso){
   try { return new Date(iso).toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" }); }
   catch(e){ return ""; }
 }
+/* Depois do login/cadastro: limpa as falhas e abre a sessão única do
+   profissional. Usado pelo login e pelo cadastro. */
+function iniciarSessaoPro(email){
+  return sbRpc("registrar_login_ok", { p_email: email }).then(function(){
+    return sbRpc("iniciar_sessao_profissional", {}, true);
+  }).then(function(r){ return r.json(); }).then(function(sessao){
+    __sbSessao = sessao;
+    return { ok:true };
+  }).catch(function(){ return { ok:false, motivo:"sessao" }; });
+}
 function proLogin(email, senha){
   email = (email || "").trim().toLowerCase();
   if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
@@ -873,12 +907,7 @@ function proLogin(email, senha){
     }
     __sbAccessToken = res.body.access_token;
     __proEmail = email;
-    return sbRpc("registrar_login_ok", { p_email: email }).then(function(){
-      return sbRpc("iniciar_sessao_profissional", {}, true);
-    }).then(function(r){ return r.json(); }).then(function(sessao){
-      __sbSessao = sessao;
-      return { ok:true };
-    }).catch(function(){ return { ok:false, motivo:"sessao" }; });
+    return iniciarSessaoPro(email);
   }).catch(function(){ return { ok:false, motivo:"rede" }; });
 }
 function proLogout(){
@@ -921,12 +950,9 @@ function proCadastrar(email, senha){
     if(j.access_token){
       __sbAccessToken = j.access_token;
       __proEmail = email;
-      return sbRpc("registrar_login_ok", { p_email: email }).then(function(){
-        return sbRpc("iniciar_sessao_profissional", {}, true);
-      }).then(function(r){ return r.json(); }).then(function(sessao){
-        __sbSessao = sessao;
-        return { ok:true, logado:true };
-      }).catch(function(){ return { ok:false, motivo:"sessao" }; });
+      return iniciarSessaoPro(email).then(function(r){
+        return r.ok ? { ok:true, logado:true } : r;
+      });
     }
     /* sem access_token: a conta foi criada mas precisa de confirmação por e-mail */
     return { ok:true, logado:false, confirmarEmail:true };
@@ -1176,31 +1202,26 @@ $("dlPdfBtn").addEventListener("click", function(){
   gerarPdfFicha(fichaAtual, function(okPdf){
     if(!okPdf){
       downloadBlob(new Blob(["<!doctype html><meta charset='utf-8'><pre style='font-family:sans-serif; white-space:pre-wrap;'>" +
-        fichaTexto(fichaAtual).replace(/</g,"&lt;") + "</pre>"], {type:"text/html"}),
+        escHtml(fichaTexto(fichaAtual)) + "</pre>"], {type:"text/html"}),
         nomeArquivo(fichaAtual).replace(".mapa",".html"));
     }
   });
 });
 
 /* ============ PAINEL DO PROFISSIONAL ============ */
-var proFicha = null, proView = "front";
-function proMsgShow(text, okFlag){
-  var m = $("proMsg");
+var proFicha = null;
+function msgEm(el, text, okFlag){
+  var m = $(el);
   m.className = "form-msg " + (okFlag ? "ok" : "err");
   m.textContent = text;
 }
+function proMsgShow(text, okFlag){ msgEm("proMsg", text, okFlag); }
 function drawAnnotCanvas(ctx, strokes, pins, W, H){
   drawHeat(ctx, strokes || [], W, H);
   (pins || []).forEach(function(pin, i){
     var x = (pin.x <= 1 ? pin.x : pin.x/100) * W;
     var y = (pin.y <= 1 ? pin.y : pin.y/100) * H;
-    var r = W * 0.035 + 5;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
-    ctx.fillStyle = "#D9481F"; ctx.fill();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(String(pin.id || (i+1)), x, y+1);
+    desenharAlfinete(ctx, x, y, W * 0.035 + 5, pin.id || (i+1));
   });
 }
 function escHtml(s){
@@ -1217,8 +1238,8 @@ function renderProPhotos(){
     var nPins = (f.pins || []).length, nAreas = (f.strokes || []).length;
     var box = document.createElement("div");
     box.className = "photo-slot";
-    box.innerHTML = '<header><strong>' + ({frente:"Foto de frente",costas:"Foto de costas",latDir:"Foto lateral — direita",latEsq:"Foto lateral — esquerda"})[k] + '</strong></header>' +
-      '<div class="photo-view" style="margin:0 14px;"><img alt="Foto do paciente — ' + k + '" /><canvas width="800" height="1000" style="display:none;"></canvas></div>' +
+    box.innerHTML = '<header><strong>' + rotuloFoto(k, true) + '</strong></header>' +
+      '<div class="photo-view" style="margin:0 14px;"><img alt="Foto do paciente — ' + escHtml(k) + '" /><canvas width="800" height="1000" style="display:none;"></canvas></div>' +
       '<div class="photo-caption">' +
         (f.imgFinal ? "Foto com as marcações já gravadas na imagem pelo paciente." : "Foto original com os marcadores desenhados por cima.") +
         ' Pontos marcados: ' + nPins + ' · Áreas pintadas: ' + nAreas + '.' +
@@ -1280,8 +1301,23 @@ function renderProPhotos(){
 }
 function carregarFicha(f){
   if(!f || !f.paciente || !f.dor) throw new Error("formato inválido");
+  /* Normaliza a forma da ficha: uma ficha descriptografada pode vir sem as
+     seções opcionais (ou com tipos errados) e a análise quebra ao ler
+     f.mapa.alfinetes, f.dor.tipo ou f.postura.trabalho. Os padrões abaixo
+     mantêm a ficha legível sem tocar nos dados que vieram. */
+  f.dor.tipo = Array.isArray(f.dor.tipo) ? f.dor.tipo : [];
+  f.dor.piora = Array.isArray(f.dor.piora) ? f.dor.piora : [];
+  f.dor.melhora = Array.isArray(f.dor.melhora) ? f.dor.melhora : [];
+  f.dor.tratamentos = Array.isArray(f.dor.tratamentos) ? f.dor.tratamentos : [];
+  f.dor.intensidade = isFinite(+f.dor.intensidade) ? +f.dor.intensidade : "";
+  f.psicossocial = f.psicossocial || {};
+  f.psicossocial.estresse = isFinite(+f.psicossocial.estresse) ? +f.psicossocial.estresse : "";
+  f.postura = f.postura || {};
+  f.postura.habitos = Array.isArray(f.postura.habitos) ? f.postura.habitos : [];
+  f.mapa = f.mapa || {};
+  f.mapa.alfinetes = Array.isArray(f.mapa.alfinetes) ? f.mapa.alfinetes : [];
+  f.fotos = f.fotos || {};
   proFicha = f;
-  proView = "front";
   $("proResult").style.display = "";
   $("proPatientTitle").textContent = f.paciente.nome || "Paciente";
   $("proPatientMeta").textContent =
@@ -1381,6 +1417,11 @@ $("proImportCodeBtn").addEventListener("click", async function(){
 $("proFileIn").addEventListener("change", function(){
   var file = this.files && this.files[0];
   if(!file) return;
+  if(file.size > 10 * 1024 * 1024){
+    proMsgShow("Arquivo muito grande (limite de 10 MB) — confira se é o arquivo .mapa da ficha.", false);
+    this.value = "";
+    return;
+  }
   var reader = new FileReader();
   reader.onload = async function(){
     var texto = String(reader.result);
@@ -1439,11 +1480,7 @@ function refKeywords(texto, titulo){
     });
   return Object.keys(freq).sort(function(a,b){ return freq[b]-freq[a]; }).slice(0, 14);
 }
-function refMsgShow(text, okFlag){
-  var m = $("refMsg");
-  m.className = "form-msg " + (okFlag ? "ok" : "err");
-  m.textContent = text;
-}
+function refMsgShow(text, okFlag){ msgEm("refMsg", text, okFlag); }
 function renderRefList(){
   var wrap = $("refList"); wrap.innerHTML = "";
   if(!refDocs.length){
@@ -1469,6 +1506,13 @@ function renderRefList(){
 $("refFileIn").addEventListener("change", function(){
   var file = this.files && this.files[0];
   if(!file) return;
+  /* só texto: um PDF ou imagem lido como texto vira lixo binário na biblioteca */
+  var tipoOk = !file.type || file.type.indexOf("text/") === 0 || /\.(txt|md|csv)$/i.test(file.name);
+  if(!tipoOk){
+    refMsgShow("Esse arquivo não é um texto (.txt, .md ou .csv) — escolha um arquivo de texto.", false);
+    this.value = "";
+    return;
+  }
   var reader = new FileReader();
   reader.onload = function(){
     $("refTexto").value = String(reader.result || "").slice(0, 60000);
@@ -1664,7 +1708,6 @@ $("runAnalysisBtn").addEventListener("click", function(){
   $("analysisWrap").scrollIntoView({ behavior:"smooth", block:"center" });
 });
 /* ============ RELATÓRIO DE DIAGNÓSTICO EM PDF (profissional, com fotos) ============ */
-var PRO_PHOTO_LABELS = {frente:"Frente", costas:"Costas", latDir:"Lateral direita", latEsq:"Lateral esquerda"};
 /* Devolve a foto do paciente já com as marcações (alfinetes + mapa de calor) desenhadas.
    Usa a imagem final gravada pelo paciente quando existe; senão, compõe a foto
    original com os marcadores da ficha. cb(url, largura, altura) — url null se falhar. */
@@ -1717,7 +1760,7 @@ $("dlLaudoBtn").addEventListener("click", function(){
     {titulo:"Conduta proposta", texto: $("proPlan").value || "—"}
   ];
   var rodapeTxt = "Relatório gerado em " + new Date().toLocaleString("pt-BR") + " · Cyan Lopes — Personal Trainer, especialista em Diagnóstico de Movimento e Biomecânica.\nO diagnóstico provável é uma hipótese clínica a ser validada na avaliação presencial.";
-  var nomeArq = "relatorio-mapa-" + nome.replace(/\s+/g,"-").toLowerCase() + ".pdf";
+  var nomeArq = "relatorio-mapa-" + slugNome(nome) + ".pdf";
   var chaves = ["frente","costas","latDir","latEsq"].filter(function(k){ return (f.fotos || {})[k]; });
   function coletarFotos(i, lista, done){
     if(i >= chaves.length) return done(lista);
@@ -1758,7 +1801,7 @@ $("dlLaudoBtn").addEventListener("click", function(){
           novaPagina();
           var pf = f.fotos[ph.key];
           doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
-          doc.text("Foto — " + (PRO_PHOTO_LABELS[ph.key] || ph.key), M, y); y += 7;
+          doc.text("Foto — " + rotuloFoto(ph.key), M, y); y += 7;
           doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(90,90,90);
           doc.text("Pontos marcados: " + ((pf.pins || []).length) + "  ·  Áreas pintadas: " + ((pf.strokes || []).length), M, y); y += 6;
           if(ph.url && ph.w && ph.h){
@@ -1794,9 +1837,9 @@ $("dlLaudoBtn").addEventListener("click", function(){
     });
     fotos.forEach(function(ph){
       var pf = f.fotos[ph.key];
-      html += "<h2 style='color:#0e7c74; border-bottom:1px solid #0e7c74;'>Foto — " + escHtml(PRO_PHOTO_LABELS[ph.key] || ph.key) + "</h2>" +
+      html += "<h2 style='color:#0e7c74; border-bottom:1px solid #0e7c74;'>Foto — " + escHtml(rotuloFoto(ph.key)) + "</h2>" +
         "<p>Pontos marcados: " + ((pf.pins || []).length) + " · Áreas pintadas: " + ((pf.strokes || []).length) + "</p>";
-      if(ph.url) html += "<img src='" + ph.url + "' style='max-width:100%; border:1px solid #ccc; border-radius:8px;'>";
+      if(ph.url) html += "<img src='" + escHtml(ph.url) + "' style='max-width:100%; border:1px solid #ccc; border-radius:8px;'>";
     });
     html += "<hr><p style='font-size:12px; color:#666; white-space:pre-wrap;'>" + escHtml(rodapeTxt) + "</p></body>";
     downloadBlob(new Blob([html], {type:"text/html"}), nomeArq.replace(".pdf",".html"));

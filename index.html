@@ -210,50 +210,7 @@
       .brush-size{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:.88rem; font-weight:600; color:var(--ink-2); }
       .brush-size input{ flex:1 1 130px; min-width:120px; max-width:200px; accent-color:var(--pain); }
 
-      .map-stage{
-        display:grid; grid-template-columns:minmax(0,380px) 1fr; gap:20px; margin-top:18px; align-items:start;
-      }
-      @media (max-width:760px){ .map-stage{ grid-template-columns:1fr; } }
-      .body-box{
-        position:relative; width:100%; max-width:380px; margin:0 auto;
-        aspect-ratio:200/520;
-        background:linear-gradient(180deg,#FDFEFE, var(--teal-softer));
-        border:1.5px solid var(--line); border-radius:20px; overflow:hidden;
-        touch-action:none; user-select:none; -webkit-user-select:none;
-      }
-      .body-box svg{ position:absolute; inset:0; width:100%; height:100%; }
-      .body-box canvas{ position:absolute; inset:0; width:100%; height:100%; }
-      .pin{
-        position:absolute; width:26px; height:26px; margin:-24px 0 0 -13px;
-        pointer-events:none; z-index:3;
-      }
-      .pin .pin-body{
-        width:26px; height:26px; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
-        background:var(--pain); border:2px solid #fff; box-shadow:0 3px 8px rgba(0,0,0,.25);
-        display:grid; place-items:center;
-      }
-      .pin .pin-num{ transform:rotate(45deg); color:#fff; font:700 .72rem "Archivo",sans-serif; }
-      .pin-list{ display:grid; gap:8px; }
-      .pin-item{
-        display:flex; gap:10px; align-items:flex-start;
-        background:var(--surface-2); border:1.5px solid var(--line); border-radius:12px; padding:10px 12px;
-      }
-      .pin-item .n{
-        flex:0 0 26px; width:26px; height:26px; border-radius:50%;
-        background:var(--pain); color:#fff; font-weight:700; font-size:.82rem;
-        display:grid; place-items:center; margin-top:2px;
-      }
-      .pin-item .where{ font-weight:700; font-size:.92rem; }
-      .pin-item label{ display:block; font-size:.82rem; color:var(--ink-2); margin-top:6px; font-weight:600; }
-      .pin-item select{ margin-top:4px; min-height:40px; padding:6px 10px; }
-      .pin-item .del{
-        margin-left:auto; flex:0 0 auto; border:0; background:transparent; color:var(--ink-3);
-        font-size:1.05rem; cursor:pointer; width:36px; height:36px; border-radius:9px;
-      }
-      .pin-item .del:active{ background:var(--pain-soft); color:var(--pain); }
       .empty-note{ color:var(--ink-3); font-size:.9rem; background:var(--surface-2); border:1.5px dashed var(--line); border-radius:12px; padding:14px; }
-      .heat-legend{ display:flex; align-items:center; gap:10px; font-size:.82rem; color:var(--ink-2); margin-top:12px; }
-      .heat-legend .grad{ flex:1; height:10px; border-radius:99px; background:linear-gradient(90deg, rgba(255,214,64,.0), #FFD740, #FF8A3D, #E53935); }
 
       /* ---------- Photos ---------- */
       .photo-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:16px; }
@@ -453,18 +410,18 @@
           <h2>Seus dados</h2>
           <p class="hint">Para o profissional identificar sua ficha e entrar em contato.</p>
           <div class="group grid c2">
-            <label class="f"><span>Nome completo <em>*</em></span><input type="text" id="f_nome" autocomplete="name" placeholder="Seu nome" /></label>
-            <label class="f"><span>WhatsApp</span><input type="tel" id="f_whats" autocomplete="tel" placeholder="(83) 9 9999-9999" /></label>
+            <label class="f"><span>Nome completo <em>*</em></span><input type="text" id="f_nome" autocomplete="name" placeholder="Seu nome" maxlength="120" /></label>
+            <label class="f"><span>WhatsApp</span><input type="tel" id="f_whats" autocomplete="tel" placeholder="(83) 9 9999-9999" maxlength="30" /></label>
             <label class="f"><span>Idade</span><input type="number" id="f_idade" min="1" max="110" placeholder="Ex.: 34" /></label>
             <label class="f"><span>Sexo</span>
               <select id="f_sexo"><option value="">Selecione…</option><option>Feminino</option><option>Masculino</option><option>Outro / prefiro não informar</option></select>
             </label>
-            <label class="f"><span>Profissão / ocupação</span><input type="text" id="f_profissao" placeholder="Ex.: motorista, professora, pedreiro…" /></label>
-            <label class="f"><span>Cidade</span><input type="text" id="f_cidade" placeholder="Ex.: Sousa – PB" /></label>
+            <label class="f"><span>Profissão / ocupação</span><input type="text" id="f_profissao" placeholder="Ex.: motorista, professora, pedreiro…" maxlength="120" /></label>
+            <label class="f"><span>Cidade</span><input type="text" id="f_cidade" placeholder="Ex.: Sousa – PB" maxlength="120" /></label>
           </div>
           <div class="group">
             <label class="f"><span>Qual é o seu objetivo com a avaliação?</span>
-              <textarea id="f_objetivo" style="min-height:72px;" placeholder="Ex.: voltar a treinar sem dor no joelho, trabalhar o dia todo sem travar a lombar…"></textarea>
+              <textarea id="f_objetivo" maxlength="500" style="min-height:72px;" placeholder="Ex.: voltar a treinar sem dor no joelho, trabalhar o dia todo sem travar a lombar…"></textarea>
             </label>
           </div>
         </div>
@@ -480,7 +437,7 @@
           <p class="hint">Conte com suas palavras. Não existe resposta certa ou errada.</p>
           <div class="group">
             <label class="f"><span>Qual é a sua queixa principal? <em>*</em></span>
-              <textarea id="d_queixa" placeholder="Ex.: dor na lombar que desce para a perna direita quando fico muito tempo sentado…"></textarea>
+              <textarea id="d_queixa" maxlength="2000" placeholder="Ex.: dor na lombar que desce para a perna direita quando fico muito tempo sentado…"></textarea>
             </label>
           </div>
           <div class="group grid c2">
@@ -530,7 +487,7 @@
                 <label><input type="radio" name="d_irr" value="Não, fica só no local" />Não, fica só no local</label>
                 <label><input type="radio" name="d_irr" value="Sim, irradia" />Sim, irradia</label>
               </div>
-              <label class="f" style="margin-top:10px;"><span>Se irradia, para onde?</span><input type="text" id="d_irradia_onde" placeholder="Ex.: desce pela perna até o pé" /></label>
+              <label class="f" style="margin-top:10px;"><span>Se irradia, para onde?</span><input type="text" id="d_irradia_onde" placeholder="Ex.: desce pela perna até o pé" maxlength="200" /></label>
             </div>
           </div>
           <div class="group">
@@ -576,11 +533,11 @@
             </div>
           </div>
           <div class="group grid c2">
-            <label class="f"><span>Exames que já fez (e resultados, se souber)</span><textarea id="d_exames" placeholder="Ex.: ressonância da lombar em 2024 — hérnia de disco L4-L5…"></textarea></label>
-            <label class="f"><span>Remédios que usa, cirurgias e lesões antigas</span><textarea id="d_historico" placeholder="Ex.: anti-inflamatório quando dói; cirurgia no joelho em 2019; entorse de tornozelo…"></textarea></label>
+            <label class="f"><span>Exames que já fez (e resultados, se souber)</span><textarea id="d_exames" maxlength="2000" placeholder="Ex.: ressonância da lombar em 2024 — hérnia de disco L4-L5…"></textarea></label>
+            <label class="f"><span>Remédios que usa, cirurgias e lesões antigas</span><textarea id="d_historico" maxlength="2000" placeholder="Ex.: anti-inflamatório quando dói; cirurgia no joelho em 2019; entorse de tornozelo…"></textarea></label>
           </div>
           <div class="group">
-            <label class="f"><span>Outras condições de saúde</span><input type="text" id="d_saude" placeholder="Ex.: pressão alta, diabetes, tireoide… (ou deixe em branco)" /></label>
+            <label class="f"><span>Outras condições de saúde</span><input type="text" id="d_saude" placeholder="Ex.: pressão alta, diabetes, tireoide… (ou deixe em branco)" maxlength="500" /></label>
           </div>
         </div>
         <div class="step-nav">
@@ -702,7 +659,7 @@
           </div>
           <div class="group">
             <label class="f"><span>Algo mais sobre sua rotina, trabalho ou momento de vida que ajude a entender sua dor?</span>
-              <textarea id="p_contexto" placeholder="Ex.: trabalho 10h em pé, cuido da minha mãe acamada, estou em um período de muito estresse…"></textarea>
+              <textarea id="p_contexto" maxlength="2000" placeholder="Ex.: trabalho 10h em pé, cuido da minha mãe acamada, estou em um período de muito estresse…"></textarea>
             </label>
           </div>
         </div>
@@ -778,7 +735,7 @@
           </div>
           <div class="group">
             <label class="f"><span>Quais atividades você pratica (ou praticava antes da dor)?</span>
-              <input type="text" id="t_atividades" placeholder="Ex.: musculação, corrida, futebol, caminhada…" />
+              <input type="text" id="t_atividades" placeholder="Ex.: musculação, corrida, futebol, caminhada…" maxlength="500" />
             </label>
           </div>
           <div class="group">
@@ -856,7 +813,7 @@
             <p class="hint" style="margin:0 0 10px;">Acesso do profissional. A conta é única por e-mail e a sessão também: se esta conta entrar em outro lugar, esta sessão é encerrada. Após 3 tentativas erradas, a conta fica bloqueada por 15 minutos.</p>
             <p style="margin:0; font-size:.88rem; background:var(--teal-softer); border:1px solid var(--teal-soft); border-radius:10px; padding:10px 12px;"><strong>Primeiro acesso?</strong> Toque em <strong>“Cadastre-se como profissional”</strong> abaixo e crie a sua conta com e-mail e senha — ou use o link de convite enviado no chat com o BIMO (ou no e-mail “You've been invited”, do Supabase Auth). A conta dá acesso ao painel; as fichas dos pacientes continuam abrindo só com o código de 10 caracteres que cada paciente enviar.</p>
             <div class="group grid c2">
-              <label class="f"><span>E-mail</span><input type="email" id="proLoginEmail" placeholder="seu e-mail" autocomplete="username" /></label>
+              <label class="f"><span>E-mail</span><input type="email" id="proLoginEmail" placeholder="seu e-mail" autocomplete="username" maxlength="254" /></label>
               <label class="f"><span>Senha</span><input type="password" id="proLoginSenha" placeholder="sua senha" autocomplete="current-password" /></label>
             </div>
             <div class="finish-actions">
@@ -870,7 +827,7 @@
             <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Cadastre-se como profissional</span>
             <p class="hint" style="margin:0 0 10px;">Crie a sua conta de acesso ao painel do M.A.P.A. com e-mail e senha (mínimo 8 caracteres). A conta é só sua: use o seu e-mail de trabalho. As fichas dos pacientes continuam protegidas pelo código de 10 caracteres — a conta, sozinha, não abre nenhuma ficha.</p>
             <div class="group grid c2">
-              <label class="f"><span>E-mail</span><input type="email" id="proCadastroEmail" placeholder="seu e-mail" autocomplete="email" /></label>
+              <label class="f"><span>E-mail</span><input type="email" id="proCadastroEmail" placeholder="seu e-mail" autocomplete="email" maxlength="254" /></label>
               <label class="f"><span>Senha</span><input type="password" id="proCadastroSenha" placeholder="senha (mínimo 8 caracteres)" autocomplete="new-password" /></label>
             </div>
             <label class="f"><span>Confirme a senha</span><input type="password" id="proCadastroSenha2" placeholder="repita a senha" autocomplete="new-password" /></label>
@@ -937,8 +894,8 @@
             <h3>Biblioteca de evidências — base do motor de IA</h3>
             <p class="hint">Deposite aqui os documentos que o motor de IA deve usar como referência ao elaborar o diagnóstico provável: livros, estudos, diretrizes e evidências. Envie o arquivo em texto (<strong>.txt</strong> ou <strong>.md</strong>) ou cole o trecho principal. Os documentos ficam guardados <strong>apenas neste navegador, enquanto esta página estiver aberta</strong> — nada sai da ferramenta nem vai para servidor. A base interna do M.A.P.A. já traz referências de partida, marcadas abaixo.</p>
             <div class="group grid c2">
-              <label class="f"><span>Título do documento</span><input type="text" id="refTitulo" placeholder="Ex.: Diretriz de dor lombar — capítulo 3" /></label>
-              <label class="f"><span>Fonte / autor / ano</span><input type="text" id="refFonte" placeholder="Ex.: NICE, 2020 · ou Autor et al., 2023" /></label>
+              <label class="f"><span>Título do documento</span><input type="text" id="refTitulo" placeholder="Ex.: Diretriz de dor lombar — capítulo 3" maxlength="200" /></label>
+              <label class="f"><span>Fonte / autor / ano</span><input type="text" id="refFonte" placeholder="Ex.: NICE, 2020 · ou Autor et al., 2023" maxlength="300" /></label>
             </div>
             <div class="group grid c2">
               <label class="f"><span>Tipo</span>
@@ -951,7 +908,7 @@
             </div>
             <div class="group">
               <label class="f"><span>Texto / trecho principal do documento</span>
-                <textarea id="refTexto" style="min-height:110px;" placeholder="Cole aqui o trecho que deve servir de referência (conclusões, critérios diagnósticos, recomendações…). Se carregou um arquivo, o texto dele aparece aqui."></textarea>
+                <textarea id="refTexto" maxlength="60000" style="min-height:110px;" placeholder="Cole aqui o trecho que deve servir de referência (conclusões, critérios diagnósticos, recomendações…). Se carregou um arquivo, o texto dele aparece aqui."></textarea>
               </label>
             </div>
             <div class="finish-actions">
