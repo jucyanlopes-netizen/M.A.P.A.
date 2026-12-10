@@ -865,7 +865,7 @@ var __recoveryToken = null;
       if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = "Não consegui falar com o servidor agora. Tente de novo."; }
     });
   });
-  /* Link de redefinição de senha (chega por e-mail): abre a troca de senha. */
+  /* Link de redefinição de senha OU de convite (chega por e-mail): abre a criação/troca de senha. */
   try {
     var hash = (location.hash || "").replace(/^#/, "");
     var params = {};
@@ -873,7 +873,7 @@ var __recoveryToken = null;
       var kv = par.split("=");
       if(kv[0]) params[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || "");
     });
-    if(params.type === "recovery" && params.access_token){
+    if((params.type === "recovery" || params.type === "invite") && params.access_token){
       __recoveryToken = params.access_token;
       setMode(true);
       var w = $("proNovaSenhaWrap"); if(w) w.style.display = "";
