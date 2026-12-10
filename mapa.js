@@ -658,8 +658,14 @@ function gerarPdfFicha(f, cb){
    SUPABASE_URL e SUPABASE_ANON_KEY, a v4 se comporta como a v3 (arquivo
    .mapa / código completo). A chave anon é pública por desenho: ela só
    permite guardar uma ficha cifrada e buscar por código exato — ela NÃO
-   abre nenhuma ficha. Nunca coloque a chave service_role aqui. */
-var SUPABASE_URL = "https://ztqtqidrialpajjbmhcz.supabase.co";
+   abre nenhuma ficha. Nunca coloque a chave service_role aqui.
+   PROXY (v4.1, 10/dez/2026): o navegador NÃO fala direto com o Supabase —
+   o host dele resolve para 198.18.192.34 (faixa tratada como bogon por
+   várias redes) e o fetch é recusado na hora, antes de sair do aparelho
+   (confirmado no iPhone e no navegador de teste). O site fala com o proxy
+   netlify/functions/mapa-proxy.js, na mesma origem, e o proxy repassa ao
+   Supabase. Todos os caminhos abaixo continuam iguais — só a base mudou. */
+var SUPABASE_URL = "/.netlify/functions/mapa-proxy";
 var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0cXRxaWRyaWFscGFqamJtaGN6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4NTQ4NjIsImV4cCI6MjExMjQzMDg2Mn0.502roUGLxhn0Cxf1rDmhi6hnE4qi5OrsUl3UK14rNRc";
 var BANCO_ATIVO = SUPABASE_URL.indexOf("SEU-PROJETO") < 0 && SUPABASE_ANON_KEY.indexOf("SUA-CHAVE") < 0;
 function sbHeaders(extra){
