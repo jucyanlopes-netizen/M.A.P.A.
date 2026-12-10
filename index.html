@@ -834,11 +834,12 @@
           <div id="proLogin" class="group" style="border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--surface-2);">
             <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Login do profissional</span>
             <p class="hint" style="margin:0 0 10px;">Acesso exclusivo do profissional. Não há cadastro público — a conta é única e a sessão também: se esta conta entrar em outro lugar, esta sessão é encerrada. Após 3 tentativas erradas, a conta fica bloqueada por 15 minutos.</p>
+            <p style="margin:0; font-size:.88rem; background:var(--teal-softer); border:1px solid var(--teal-soft); border-radius:10px; padding:10px 12px;"><strong>Primeiro acesso?</strong> A senha é criada pelo link de convite — toque no link enviado no chat com o BIMO (ou no e-mail “You've been invited”, do Supabase Auth). Ele abre o formulário de criar senha aqui mesmo. Não há botão de cadastro no site: o acesso é só por convite.</p>
             <div class="group grid c2">
               <label class="f"><span>E-mail</span><input type="email" id="proLoginEmail" placeholder="seu e-mail" autocomplete="username" /></label>
               <label class="f"><span>Senha</span><input type="password" id="proLoginSenha" placeholder="sua senha" autocomplete="current-password" /></label>
             </div>
-            <div class="finish-actions" style="margin-top:0;">
+            <div class="finish-actions">
               <button type="button" class="btn primary" id="proLoginBtn">Entrar</button>
               <button type="button" class="btn back" id="proEsqueciBtn">Esqueci a senha</button>
             </div>
