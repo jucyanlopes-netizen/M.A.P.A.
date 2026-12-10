@@ -820,14 +820,17 @@ function verificarSessaoPro(){
   }).catch(function(){ return false; });
 }
 
-/* ============ LOGIN DO PROFISSIONAL (Supabase Auth — v4) ============ */
-/* Acesso exclusivo do profissional: não há cadastro público no site — a
-   conta é criada uma única vez no painel do Supabase. E-mail único é
-   garantido pelo Supabase Auth. Sessão única é garantida pelo banco: um
-   novo login invalida a sessão anterior, então a mesma conta não fica
-   aberta em dois lugares ao mesmo tempo. Após 3 tentativas erradas com o
-   mesmo e-mail, a conta fica bloqueada por 15 minutos. Token e sessão
-   ficam só em memória — fechar a página encerra o acesso. */
+/* ============ LOGIN DO PROFISSIONAL (Supabase Auth — v4/v5.2) ============ */
+/* Acesso do profissional: desde a v5.2 há cadastro no próprio site (botão
+   "Cadastre-se como profissional") e o cadastro público está ativado no
+   Supabase Auth — decisão do usuário. Qualquer pessoa pode criar uma conta,
+   mas a conta só dá acesso ao painel e à busca por código: a ficha só abre
+   com o código de 10 caracteres do paciente. E-mail único é garantido pelo
+   Supabase Auth. Sessão única é garantida pelo banco: um novo login invalida
+   a sessão anterior, então a mesma conta não fica aberta em dois lugares ao
+   mesmo tempo. Após 3 tentativas erradas com o mesmo e-mail, a conta fica
+   bloqueada por 15 minutos. Token e sessão ficam só em memória — fechar a
+   página encerra o acesso. */
 var __sbAccessToken = null;
 var __sbSessao = null;
 var __proEmail = "";
@@ -891,6 +894,44 @@ function proRecuperarSenha(email){
     body: JSON.stringify({ email: email })
   }).then(function(r){ return { ok: r.ok }; }).catch(function(){ return { ok:false }; });
 }
+/* Cadastro do profissional (v5.2): cria a conta pelo Supabase Auth via proxy.
+   Retorna {ok:true, logado:true} quando a conta já nasce ativa (o Supabase
+   devolve a sessão na hora), {ok:true, logado:false, confirmarEmail:true}
+   quando o projeto exige confirmação por e-mail, e {ok:false, motivo:
+   "ja-existe"} quando o e-mail já tem conta — aí o caminho é Entrar ou
+   "Esqueci a senha", não criar outra. */
+function proCadastrar(email, senha){
+  email = (email || "").trim().toLowerCase();
+  if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
+  if(!email || !senha) return Promise.resolve({ ok:false, motivo:"vazio" });
+  return fetchComTimeout(SUPABASE_URL + "/auth/v1/signup", {
+    method:"POST",
+    headers: { "apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email, password: senha })
+  }).then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j || {} }; }); })
+  .then(function(res){
+    var j = res.body;
+    var texto = (j.msg || j.message || j.error_description || j.error || "").toString();
+    if(/already registered|already exists|user already/i.test(texto)){
+      return { ok:false, motivo:"ja-existe" };
+    }
+    if(res.status !== 200 && res.status !== 201){
+      return { ok:false, motivo:"erro" };
+    }
+    if(j.access_token){
+      __sbAccessToken = j.access_token;
+      __proEmail = email;
+      return sbRpc("registrar_login_ok", { p_email: email }).then(function(){
+        return sbRpc("iniciar_sessao_profissional", {}, true);
+      }).then(function(r){ return r.json(); }).then(function(sessao){
+        __sbSessao = sessao;
+        return { ok:true, logado:true };
+      }).catch(function(){ return { ok:false, motivo:"sessao" }; });
+    }
+    /* sem access_token: a conta foi criada mas precisa de confirmação por e-mail */
+    return { ok:true, logado:false, confirmarEmail:true };
+  }).catch(function(){ return { ok:false, motivo:"rede" }; });
+}
 function mostrarLoginPro(){
   var l = $("proLogin"); if(l) l.style.display = "";
   var p = $("proPanel"); if(p) p.style.display = "none";
@@ -934,6 +975,46 @@ var __recoveryToken = null;
           ? "Link de redefinição enviado para " + email.trim() + ". Abra o e-mail e siga o link para criar uma nova senha."
           : "Não consegui enviar o link agora. Confira o e-mail e tente de novo.";
       }
+    });
+  });
+  /* ---- Cadastro do profissional (v5.2) ---- */
+  function mostrarCadastroPro(mostrar){
+    var l = $("proLogin"); if(l) l.style.display = mostrar ? "none" : "";
+    var c = $("proCadastroWrap"); if(c) c.style.display = mostrar ? "" : "none";
+    if(mostrar){
+      var eLogin = $("proLoginEmail") ? $("proLoginEmail").value : "";
+      var eCad = $("proCadastroEmail");
+      if(eCad && eLogin.trim()) eCad.value = eLogin.trim();
+      var m = $("proCadastroMsg"); if(m){ m.className = "form-msg"; m.textContent = ""; }
+    }
+  }
+  var cadBtn = $("proCadastroBtn");
+  if(cadBtn) cadBtn.addEventListener("click", function(){ mostrarCadastroPro(true); });
+  var cadVoltar = $("proCadastroVoltarBtn");
+  if(cadVoltar) cadVoltar.addEventListener("click", function(){ mostrarCadastroPro(false); });
+  var criarBtn = $("proCriarContaBtn");
+  if(criarBtn) criarBtn.addEventListener("click", function(){
+    var email = $("proCadastroEmail") ? $("proCadastroEmail").value : "";
+    var senha = $("proCadastroSenha") ? $("proCadastroSenha").value : "";
+    var senha2 = $("proCadastroSenha2") ? $("proCadastroSenha2").value : "";
+    var msgEl = $("proCadastroMsg");
+    function erro(t){ if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = t; } }
+    function ok(t){ if(msgEl){ msgEl.className = "form-msg ok"; msgEl.textContent = t; } }
+    if(!email.trim() || email.indexOf("@") < 1){ erro("Informe um e-mail válido."); return; }
+    if(!senha || senha.length < 8){ erro("A senha precisa ter pelo menos 8 caracteres."); return; }
+    if(senha !== senha2){ erro("As duas senhas não conferem — digite a mesma senha nos dois campos."); return; }
+    if(msgEl){ msgEl.className = "form-msg"; msgEl.textContent = "Criando a sua conta…"; }
+    criarBtn.disabled = true;
+    proCadastrar(email, senha).then(function(res){
+      criarBtn.disabled = false;
+      if(res.ok && res.logado){ mostrarPainelPro(); return; }
+      if(res.ok && res.confirmarEmail){
+        ok("Conta criada! Enviamos um e-mail de confirmação para " + email.trim() + ". Abra o e-mail e toque no link para ativar a conta; depois volte aqui e entre com o e-mail e a senha. Se o link não abrir no celular, abra-o no computador — ou peça ao BIMO o link pelo site.");
+        return;
+      }
+      if(res.motivo === "ja-existe") erro("Já existe uma conta com este e-mail. Toque em “Voltar ao login” e entre com a sua senha — ou use “Esqueci a senha” no login para criar uma nova.");
+      else if(res.motivo === "banco-desativado") erro("O banco do M.A.P.A. ainda não foi ativado.");
+      else erro("Não consegui criar a conta agora. Confira o e-mail e tente de novo em instantes.");
     });
   });
   var sair = $("proLogoutBtn");

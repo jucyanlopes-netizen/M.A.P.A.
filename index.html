@@ -849,17 +849,32 @@
           <p class="hint"><strong>Você está na área do profissional.</strong> Digite o <strong>código de 10 caracteres</strong> que o paciente enviou para buscar a ficha no banco — ou importe o arquivo <strong>.mapa cifrado</strong> ou o código completo colado, como reserva. A ficha fica guardada cifrada no banco por até 30 dias e só abre aqui, com o código de 10 caracteres que o paciente enviou, enquanto esta página estiver aberta.</p>
           <div id="proLogin" class="group" style="border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--surface-2);">
             <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Login do profissional</span>
-            <p class="hint" style="margin:0 0 10px;">Acesso exclusivo do profissional. Não há cadastro público — a conta é única e a sessão também: se esta conta entrar em outro lugar, esta sessão é encerrada. Após 3 tentativas erradas, a conta fica bloqueada por 15 minutos.</p>
-            <p style="margin:0; font-size:.88rem; background:var(--teal-softer); border:1px solid var(--teal-soft); border-radius:10px; padding:10px 12px;"><strong>Primeiro acesso?</strong> A senha é criada pelo link de convite — toque no link enviado no chat com o BIMO (ou no e-mail “You've been invited”, do Supabase Auth). Ele abre o formulário de criar senha aqui mesmo. Não há botão de cadastro no site: o acesso é só por convite.</p>
+            <p class="hint" style="margin:0 0 10px;">Acesso do profissional. A conta é única por e-mail e a sessão também: se esta conta entrar em outro lugar, esta sessão é encerrada. Após 3 tentativas erradas, a conta fica bloqueada por 15 minutos.</p>
+            <p style="margin:0; font-size:.88rem; background:var(--teal-softer); border:1px solid var(--teal-soft); border-radius:10px; padding:10px 12px;"><strong>Primeiro acesso?</strong> Toque em <strong>“Cadastre-se como profissional”</strong> abaixo e crie a sua conta com e-mail e senha — ou use o link de convite enviado no chat com o BIMO (ou no e-mail “You've been invited”, do Supabase Auth). A conta dá acesso ao painel; as fichas dos pacientes continuam abrindo só com o código de 10 caracteres que cada paciente enviar.</p>
             <div class="group grid c2">
               <label class="f"><span>E-mail</span><input type="email" id="proLoginEmail" placeholder="seu e-mail" autocomplete="username" /></label>
               <label class="f"><span>Senha</span><input type="password" id="proLoginSenha" placeholder="sua senha" autocomplete="current-password" /></label>
             </div>
             <div class="finish-actions">
               <button type="button" class="btn primary" id="proLoginBtn">Entrar</button>
+              <button type="button" class="btn back" id="proCadastroBtn">Cadastre-se como profissional</button>
               <button type="button" class="btn back" id="proEsqueciBtn">Esqueci a senha</button>
             </div>
             <div class="form-msg" id="proLoginMsg"></div>
+          </div>
+          <div id="proCadastroWrap" class="group" style="display:none; border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--surface-2);">
+            <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Cadastre-se como profissional</span>
+            <p class="hint" style="margin:0 0 10px;">Crie a sua conta de acesso ao painel do M.A.P.A. com e-mail e senha (mínimo 8 caracteres). A conta é só sua: use o seu e-mail de trabalho. As fichas dos pacientes continuam protegidas pelo código de 10 caracteres — a conta, sozinha, não abre nenhuma ficha.</p>
+            <div class="group grid c2">
+              <label class="f"><span>E-mail</span><input type="email" id="proCadastroEmail" placeholder="seu e-mail" autocomplete="email" /></label>
+              <label class="f"><span>Senha</span><input type="password" id="proCadastroSenha" placeholder="senha (mínimo 8 caracteres)" autocomplete="new-password" /></label>
+            </div>
+            <label class="f"><span>Confirme a senha</span><input type="password" id="proCadastroSenha2" placeholder="repita a senha" autocomplete="new-password" /></label>
+            <div class="finish-actions" style="margin-top:10px;">
+              <button type="button" class="btn primary" id="proCriarContaBtn">Criar minha conta</button>
+              <button type="button" class="btn back" id="proCadastroVoltarBtn">Voltar ao login</button>
+            </div>
+            <div class="form-msg" id="proCadastroMsg"></div>
           </div>
           <div id="proNovaSenhaWrap" class="group" style="display:none; border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--surface-2);">
             <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Criar nova senha</span>

@@ -15,10 +15,16 @@
  * - Repassa o corpo como veio, SEM ler e SEM registrar nada (nem corpo,
  *   nem cabeçalhos de autorização, nem senha). Os logs só registram
  *   método, caminho e status — nunca conteúdo.
- * - A ficha continua CIFRADA no navegador (MAPA2): o proxy só vê o
+ * - A ficha continua CIFRADA no navegador (MAPA3): o proxy só vê o
  *   envelope cifrado, nunca respostas ou fotos. A chave anon é pública
  *   por desenho (já está no site público) e só permite guardar a ficha
  *   cifrada e buscar por código exato.
+ * - O cadastro do profissional (POST /auth/v1/signup) também passa pelo
+ *   proxy: é o botão "Cadastre-se como profissional" do painel. O cadastro
+ *   é público desde a v5.2 (decisão do usuário) — qualquer pessoa pode
+ *   criar uma conta, mas a conta só dá acesso ao painel e à busca por
+ *   código: a ficha só abre com o código de 10 caracteres do paciente.
+ *   A senha transita pelo proxy como repasse, sem ser registrada.
  * - O convite do profissional (GET /auth/v1/verify) também passa pelo
  *   proxy: o link do convite aponta direto para o host do Supabase, que
  *   o celular do profissional não alcança. Pelo proxy, a verificação
@@ -47,6 +53,7 @@ var PERMITIDO = {
   "POST /rest/v1/rpc/sessao_valida": true,
   "POST /auth/v1/token": true,
   "POST /auth/v1/recover": true,
+  "POST /auth/v1/signup": true,
   "PUT /auth/v1/user": true,
   "GET /auth/v1/verify": true
 };

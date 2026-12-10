@@ -32,7 +32,7 @@ O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, 
 ## Por que é diferente
 
 - **Privacidade por arquitetura, não por promessa:** a ficha é cifrada no celular do paciente antes de ser guardada, e o banco só recebe o envelope cifrado — nunca vê respostas, nomes ou fotos em texto legível. Ninguém lista fichas: a leitura é só pelo código exato de 10 caracteres.
-- **Painel do profissional com login:** acesso por e-mail e senha (Supabase Auth), sem cadastro público. Após 3 tentativas erradas a conta é bloqueada por 15 minutos, e a sessão é única — um novo login encerra a sessão anterior.
+- **Painel do profissional com login:** acesso por e-mail e senha (Supabase Auth), com botão "Cadastre-se como profissional" no próprio painel. Após 3 tentativas erradas a conta é bloqueada por 15 minutos, e a sessão é única — um novo login encerra a sessão anterior. O cadastro é público desde a v5.2: qualquer pessoa pode criar uma conta, mas a conta só dá acesso ao painel e à busca por código — a ficha só abre com o código de 10 caracteres do paciente.
 - **Criptografia de ponta a ponta:** a ficha é cifrada no celular do paciente com **AES-GCM 256**, com a chave derivada do próprio **código de 10 caracteres** que o paciente envia (PBKDF2, 600.000 iterações). O código é a única chave: quem tem os 10 caracteres (e o login do profissional) abre a ficha. Não há chave privada nem arquivo `.pem` — o código da ficha começa com `MAPA3.`.
 - **LGPD levada a sério:** dados de saúde são sensíveis (art. 11). Consentimento explícito, finalidade única, direito à exclusão e política de privacidade em `PRIVACIDADE.md`.
 - **Funciona sem instalar nada:** site estático, abre no navegador do celular, sem cadastro.
