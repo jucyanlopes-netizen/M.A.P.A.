@@ -667,15 +667,27 @@ function sbHeaders(extra){
   if(extra) for(var k in extra) h[k] = extra[k];
   return h;
 }
+/* fetch com limite de tempo: sem isso, uma conexão que trava (como a do
+   navegador de teste, que ficou pendurada sem responder) deixa o paciente
+   esperando para sempre. Aos 20s a tentativa é abortada e quem chamou
+   decide (o envio tenta de novo uma vez; a busca/login mostra o erro). */
+function fetchComTimeout(url, opts, ms){
+  if(!("AbortController" in window)) return fetch(url, opts);
+  var ctrl = new AbortController();
+  var timer = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
+  opts = opts || {};
+  opts.signal = ctrl.signal;
+  return fetch(url, opts).then(function(r){ clearTimeout(timer); return r; }, function(e){ clearTimeout(timer); throw e; });
+}
 function guardarFichaNoBanco(codigo, envelope){
   if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
   var tentativas = 0;
   function tenta(){
     tentativas++;
-    return fetch(SUPABASE_URL + "/rest/v1/fichas", {
+    return fetchComTimeout(SUPABASE_URL + "/rest/v1/fichas", {
       method:"POST", headers: sbHeaders({ "Prefer": "return=minimal" }),
       body: JSON.stringify({ codigo: codigo, envelope: envelope })
-    }).then(function(r){
+    }, 20000).then(function(r){
       if(r.ok) return { ok:true };
       /* 409 = uma ficha com este código já está guardada (a primeira
          tentativa chegou ao banco mas a resposta se perdeu, ou o paciente
@@ -696,10 +708,10 @@ function guardarFichaNoBanco(codigo, envelope){
 function buscarFichaNoBanco(codigo){
   if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
   if(!__sbAccessToken || !__sbSessao) return Promise.resolve({ ok:false, motivo:"nao-logado" });
-  return fetch(SUPABASE_URL + "/rest/v1/rpc/buscar_ficha", {
+  return fetchComTimeout(SUPABASE_URL + "/rest/v1/rpc/buscar_ficha", {
     method:"POST", headers: sbHeadersAuth(),
     body: JSON.stringify({ p_codigo: codigo, p_sessao: __sbSessao })
-  }).then(function(r){
+  }, 20000).then(function(r){
     if(r.status === 401) return { ok:false, motivo:"nao-logado" };
     if(!r.ok) return { ok:false, motivo:"http-" + r.status };
     return r.json().then(function(envelope){
@@ -732,7 +744,7 @@ function sbHeadersAuth(){
   return h;
 }
 function sbRpc(nome, corpo, comAuth){
-  return fetch(SUPABASE_URL + "/rest/v1/rpc/" + nome, {
+  return fetchComTimeout(SUPABASE_URL + "/rest/v1/rpc/" + nome, {
     method:"POST", headers: comAuth ? sbHeadersAuth() : sbHeaders(),
     body: JSON.stringify(corpo || {})
   });
@@ -749,7 +761,7 @@ function proLogin(email, senha){
     return r.ok ? r.json() : null;
   }).then(function(bloqueadoAte){
     if(bloqueadoAte) return { ok:false, motivo:"bloqueado", ate: bloqueadoAte };
-    return fetch(SUPABASE_URL + "/auth/v1/token?grant_type=password", {
+    return fetchComTimeout(SUPABASE_URL + "/auth/v1/token?grant_type=password", {
       method:"POST",
       headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ email: email, password: senha })
@@ -780,7 +792,7 @@ function proLogout(){
 function proRecuperarSenha(email){
   email = (email || "").trim().toLowerCase();
   if(!BANCO_ATIVO || !email) return Promise.resolve({ ok:false });
-  return fetch(SUPABASE_URL + "/auth/v1/recover", {
+  return fetchComTimeout(SUPABASE_URL + "/auth/v1/recover", {
     method:"POST",
     headers: { "apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({ email: email })
@@ -839,7 +851,7 @@ var __recoveryToken = null;
     var msgEl = $("proNovaSenhaMsg");
     if(!__recoveryToken){ if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = "Link inválido ou expirado. Peça um novo em “Esqueci a senha”."; } return; }
     if(!nova || nova.length < 8){ if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = "A nova senha precisa ter pelo menos 8 caracteres."; } return; }
-    fetch(SUPABASE_URL + "/auth/v1/user", {
+    fetchComTimeout(SUPABASE_URL + "/auth/v1/user", {
       method:"PUT",
       headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + __recoveryToken, "Content-Type": "application/json" },
       body: JSON.stringify({ password: nova })
