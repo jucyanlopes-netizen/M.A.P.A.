@@ -158,6 +158,42 @@ function drawHeat(ctx, strokes, W, H){
   ctx.globalCompositeOperation = "source-over";
 }
 
+/* Detecta se um canvas tem conteúdo visível (não é só preto/transparente).
+   Protege contra a foto que sai preta: quando o navegador não consegue desenhar
+   a imagem original no canvas, o JPEG exportado fica preto — e é melhor não
+   gravar nem exibir essa imagem do que mostrar um fundo preto. */
+function canvasTemConteudo(cv){
+  try{
+    var w = cv.width, h = cv.height;
+    if(!w || !h) return false;
+    var ctx = cv.getContext("2d");
+    var d = ctx.getImageData(0, 0, w, h).data;
+    var total = 0, claros = 0;
+    var passo = Math.max(4, Math.floor((w*h) / 400)) * 4;
+    for(var i = 0; i < d.length; i += passo){
+      total++;
+      if(d[i] > 14 || d[i+1] > 14 || d[i+2] > 14) claros++;
+    }
+    return total > 0 && (claros / total) > 0.02;
+  }catch(e){ return true; /* se não der para verificar, não bloqueia */ }
+}
+/* Mesma verificação, a partir de uma imagem já carregada. */
+function imagemTemConteudo(img, cb){
+  try{
+    var c = document.createElement("canvas");
+    c.width = 48; c.height = 36;
+    var ctx = c.getContext("2d");
+    ctx.drawImage(img, 0, 0, 48, 36);
+    var d = ctx.getImageData(0, 0, 48, 36).data;
+    var total = 0, claros = 0;
+    for(var i = 0; i < d.length; i += 16){
+      total++;
+      if(d[i] > 14 || d[i+1] > 14 || d[i+2] > 14) claros++;
+    }
+    cb(total > 0 && (claros/total) > 0.02);
+  }catch(e){ cb(true); }
+}
+
 /* ============ PHOTOS ============ */
 var PHOTO_SLOTS = [
   { key:"frente",  label:"Foto de frente",  sub:"corpo inteiro, de frente" },
@@ -177,7 +213,12 @@ PHOTO_SLOTS.forEach(function(slot){
       'Toque para enviar a foto<small>câmera ou galeria do celular</small>' +
       '<input type="file" accept="image/*" id="file_'+slot.key+'" style="display:none;" />' +
     '</label>' +
-    '<div class="photo-view" id="view_'+slot.key+'" style="display:none;"><img id="img_'+slot.key+'" alt="'+slot.label+'" /><canvas id="cv_'+slot.key+'" width="800" height="1000"></canvas></div>' +
+    '<div class="photo-view" id="view_'+slot.key+'" style="display:none;"><img id="img_'+slot.key+'" alt="'+slot.label+'" /><canvas id="cv_'+slot.key+'" width="800" height="1000"></canvas>' +
+    '<div class="photo-tools">' +
+      '<button type="button" class="tool-btn on" data-ptool="pin"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5c0 3.9 5 15 5 15s5-11.1 5-15a5 5 0 0 0-5-5zm0 7.2A2.2 2.2 0 1 1 12 4.8a2.2 2.2 0 0 1 0 4.4z"/></svg>Alfinete</button>' +
+      '<button type="button" class="tool-btn" data-ptool="brush"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 2.3a1 1 0 0 0-1.4 0l-2 2 4.4 4.4 2-2a1 1 0 0 0 0-1.4l-3-3zM14.9 6.7 4.6 17a4.6 4.6 0 0 0-1.3 3.2L2 22l1.8-1.3A4.6 4.6 0 0 0 7 19.4L17.3 9.1l-2.4-2.4z"/></svg>Pincel</button>' +
+      '<button type="button" class="tool-btn" data-ptool="eraser"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M15.1 3.9 5 14a2.4 2.4 0 0 0 0 3.4l2.6 2.6H21a1 1 0 0 0 0-2h-9.6l7.1-7.1a2.4 2.4 0 0 0 0-3.4l-3.4-3.6a1 1 0 0 0-1 0z"/></svg>Borracha</button>' +
+    '</div></div>' +
     '<div class="photo-actions" id="act_'+slot.key+'">' +
       '<button type="button" class="save" data-photo-save="'+slot.key+'">Salvar marcações</button>' +
       '<button type="button" data-photo-clear="'+slot.key+'">Limpar marcações</button>' +
@@ -206,8 +247,12 @@ function downscale(dataUrl, maxW, cb){
     c.width = Math.round(img.naturalWidth * scale);
     c.height = Math.round(img.naturalHeight * scale);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    cb(c.toDataURL("image/jpeg", 0.82));
+    /* se o desenho saiu em branco (o navegador não conseguiu desenhar a imagem),
+       devolve a original em vez de uma imagem preta */
+    if(canvasTemConteudo(c)) cb(c.toDataURL("image/jpeg", 0.82));
+    else cb(dataUrl);
   };
+  img.onerror = function(){ cb(dataUrl); };
   img.src = dataUrl;
 }
 function showPhoto(key){
@@ -278,6 +323,11 @@ function touchPhoto(key){
   if(p.saved) p.saved = false;
   updatePhotoStatus(key);
 }
+/* Trava a rolagem da página enquanto o dedo marca na foto — sem isso o arraste
+   do pincel rola a página no celular e atrapalha a marcação. */
+function travarRolagem(){ document.body.classList.add("marcando"); }
+function destravarRolagem(){ document.body.classList.remove("marcando"); }
+window.addEventListener("blur", destravarRolagem);
 PHOTO_SLOTS.forEach(function(slot){
   setTimeout(function(){
     var cv = $("cv_"+slot.key);
@@ -304,6 +354,7 @@ PHOTO_SLOTS.forEach(function(slot){
     cv.addEventListener("pointerdown", function(e){
       var p = photos[slot.key]; if(!p) return;
       e.preventDefault();
+      travarRolagem();
       var pt = pos(e);
       showCursor(pt);
       if(photoState.tool === "pin"){
@@ -326,6 +377,7 @@ PHOTO_SLOTS.forEach(function(slot){
       drawPhotoCanvas(slot.key);
     });
     cv.addEventListener("pointermove", function(e){
+      e.preventDefault();
       showCursor(pos(e));
       if(dragPin){
         var pt = pos(e);
@@ -339,8 +391,12 @@ PHOTO_SLOTS.forEach(function(slot){
       stroke.pts.push(pos(e));
       drawPhotoCanvas(slot.key);
     });
-    ["pointerup","pointercancel"].forEach(function(ev){ cv.addEventListener(ev, function(){ drawingP = false; stroke = null; dragPin = null; }); });
-    cv.addEventListener("pointerleave", hideCursor);
+    ["pointerup","pointercancel"].forEach(function(ev){ cv.addEventListener(ev, function(){ drawingP = false; stroke = null; dragPin = null; destravarRolagem(); }); });
+    cv.addEventListener("pointerleave", function(){ hideCursor(); destravarRolagem(); });
+    /* o arraste do dedo não pode rolar a página: bloqueia o gesto de rolagem
+       por toque que começa sobre a foto (o touch-action:none do CSS nem sempre
+       basta no iOS quando o dedo escorrega para fora da foto) */
+    viewEl.addEventListener("touchmove", function(e){ e.preventDefault(); }, {passive:false});
   }, 0);
 });
 document.addEventListener("click", function(e){
@@ -613,6 +669,14 @@ function photoComposite(key, cb){
     c.width = img.naturalWidth; c.height = img.naturalHeight;
     var ctx = c.getContext("2d");
     ctx.drawImage(img, 0, 0);
+    if(!canvasTemConteudo(c)){
+      /* o desenho da foto saiu em branco: tenta de novo uma vez; se continuar
+         em branco, não grava uma imagem preta — devolve null e a ficha mantém
+         a foto original + os marcadores, que o painel desenha por cima */
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0);
+      if(!canvasTemConteudo(c)) return cb(null);
+    }
     drawHeat(ctx, p.strokes, c.width, c.height);
     p.pins.forEach(function(pin, i){
       var x = pin.x*c.width, y = pin.y*c.height, r = c.width*0.022 + 6;
@@ -973,17 +1037,19 @@ $("sendBtn").addEventListener("click", function(){
   if(!keys.length) return finish();
   keys.forEach(function(k){
     var foto = leve.fotos[k];
-    var fonte = foto.imgFinal || foto.img;
-    downscale(fonte, 480, function(small){
-      if(foto.imgFinal){
-        /* a imagem com as marcações gravadas passa a ser a foto da ficha leve:
-           o profissional vê a foto real já com os marcadores, em um único arquivo de imagem */
-        foto.img = small;
-        foto.imgFinal = small;
-      } else {
-        foto.img = small;
-      }
-      if(++done === keys.length) finish();
+    /* reduz a foto original e a foto com marcações gravadas separadamente; se uma
+       redução sair em branco, a original é mantida — a foto boa nunca é apagada
+       por uma versão preta (antes as duas viravam a mesma imagem reduzida) */
+    var campos = [];
+    if(foto.img) campos.push("img");
+    if(foto.imgFinal) campos.push("imgFinal");
+    if(!campos.length){ if(++done === keys.length) finish(); return; }
+    var restam = campos.length;
+    campos.forEach(function(campo){
+      downscale(foto[campo], 480, function(pequena){
+        foto[campo] = pequena;
+        if(--restam === 0 && ++done === keys.length) finish();
+      });
     });
   });
 });
@@ -1079,12 +1145,15 @@ function renderProPhotos(){
     grid.appendChild(box);
     var view = box.querySelector(".photo-view");
     var img = box.querySelector("img"), cv = box.querySelector("canvas");
-    /* Ordem de tentativa: 1) imagem com marcações gravadas; 2) foto original.
-       Se a primeira fonte estiver corrompida/truncada, tenta a outra antes de desistir. */
+    var cap = box.querySelector(".photo-caption");
+    /* Ordem de tentativa: 1) foto original, com os marcadores desenhados por cima
+       (o desenho é vetorial e sempre funciona); 2) imagem com marcações gravadas.
+       Uma imagem que carrega mas sai toda preta é tratada como falha — tenta a
+       outra fonte antes de desistir. */
     var fontes = [];
-    if(f.imgFinal) fontes.push({ src: f.imgFinal, gravada: true });
-    if(f.img && f.img !== f.imgFinal) fontes.push({ src: f.img, gravada: false });
-    if(!fontes.length) fontes.push({ src: f.img || f.imgFinal || "", gravada: !!f.imgFinal });
+    if(f.img) fontes.push({ src: f.img, gravada: false });
+    if(f.imgFinal && f.imgFinal !== f.img) fontes.push({ src: f.imgFinal, gravada: true });
+    if(!fontes.length) fontes.push({ src: "", gravada: false });
     var tentativa = 0;
     function falhou(){
       tentativa++;
@@ -1098,17 +1167,27 @@ function renderProPhotos(){
     }
     function carregar(){
       var atual = fontes[tentativa];
+      if(!atual.src){ falhou(); return; }
       var desenhar = function(){
         if(!img.naturalWidth){ falhou(); return; }
-        if(atual.gravada){
-          cv.style.display = "none"; /* marcadores já estão gravados na imagem */
-        } else {
-          cv.width = img.naturalWidth; cv.height = img.naturalHeight;
-          cv.style.display = "";
-          var ctx = cv.getContext("2d");
-          ctx.clearRect(0, 0, cv.width, cv.height);
-          drawAnnotCanvas(ctx, f.strokes, f.pins, cv.width, cv.height);
-        }
+        /* a imagem carregou — mas pode ser um JPEG todo preto (foto que saiu
+           preta na gravação); confere o conteúdo antes de aceitar */
+        imagemTemConteudo(img, function(tem){
+          if(!tem){ falhou(); return; }
+          cap.innerHTML = (atual.gravada
+            ? "Foto com as marcações já gravadas na imagem pelo paciente."
+            : "Foto original com os marcadores desenhados por cima.") +
+            ' Pontos marcados: ' + nPins + ' · Áreas pintadas: ' + nAreas + '.';
+          if(atual.gravada){
+            cv.style.display = "none"; /* marcadores já estão gravados na imagem */
+          } else {
+            cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+            cv.style.display = "";
+            var ctx = cv.getContext("2d");
+            ctx.clearRect(0, 0, cv.width, cv.height);
+            drawAnnotCanvas(ctx, f.strokes, f.pins, cv.width, cv.height);
+          }
+        });
       };
       img.onload = desenhar;
       img.onerror = falhou;
@@ -1511,27 +1590,38 @@ var PRO_PHOTO_LABELS = {frente:"Frente", costas:"Costas", latDir:"Lateral direit
 function proPhotoDataUrl(k, cb){
   var f = (proFicha.fotos || {})[k];
   if(!f) return cb(null, 0, 0);
+  /* compõe a partir da foto original + marcadores (o desenho é vetorial e sempre
+     funciona quando a foto existe); usa a imagem gravada só se ela tiver conteúdo */
+  function compor(){
+    if(!f.img) return cb(null, 0, 0);
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var c = document.createElement("canvas");
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        var ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        if(!canvasTemConteudo(c)) return cb(null, 0, 0);
+        drawAnnotCanvas(ctx, f.strokes, f.pins, c.width, c.height);
+        cb(c.toDataURL("image/jpeg", 0.85), c.width, c.height);
+      }catch(e){ cb(null, 0, 0); }
+    };
+    img.onerror = function(){ cb(null, 0, 0); };
+    img.src = f.img;
+  }
   if(f.imgFinal){
     var im0 = new Image();
-    im0.onload = function(){ cb(f.imgFinal, im0.naturalWidth, im0.naturalHeight); };
-    im0.onerror = function(){ cb(f.imgFinal, 800, 1000); };
+    im0.onload = function(){
+      imagemTemConteudo(im0, function(tem){
+        if(tem) cb(f.imgFinal, im0.naturalWidth, im0.naturalHeight);
+        else compor();
+      });
+    };
+    im0.onerror = function(){ compor(); };
     im0.src = f.imgFinal;
     return;
   }
-  if(!f.img) return cb(null, 0, 0);
-  var img = new Image();
-  img.onload = function(){
-    try{
-      var c = document.createElement("canvas");
-      c.width = img.naturalWidth; c.height = img.naturalHeight;
-      var ctx = c.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      drawAnnotCanvas(ctx, f.strokes, f.pins, c.width, c.height);
-      cb(c.toDataURL("image/jpeg", 0.85), c.width, c.height);
-    }catch(e){ cb(null, 0, 0); }
-  };
-  img.onerror = function(){ cb(null, 0, 0); };
-  img.src = f.img;
+  compor();
 }
 $("dlLaudoBtn").addEventListener("click", function(){
   if(!proFicha) return;

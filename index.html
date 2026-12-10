@@ -266,10 +266,26 @@
         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
       }
       .photo-drop small{ font-weight:500; color:var(--ink-2); }
-      .photo-view{ position:relative; margin:0 14px; border-radius:12px; overflow:hidden; background:#E7F0EC; border:1px solid var(--line); line-height:0; min-height:120px; }
-      .photo-view img{ background:#E7F0EC; }
+      .photo-view{ position:relative; margin:0 14px; border-radius:12px; overflow:hidden; background:#E7F0EC; border:1px solid var(--line); line-height:0; min-height:120px; touch-action:none; overscroll-behavior:none; }
+      .photo-view img{ background:#E7F0EC; touch-action:none; }
       .photo-view img{ width:100%; display:block; }
       .photo-view canvas{ position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+      body.marcando{ overflow:hidden; overscroll-behavior:none; }
+      /* barra de ferramentas na parte inferior de cada foto — translúcida para
+         não esconder a foto, com os 3 elementos pertinho do dedo */
+      .photo-tools{
+        position:absolute; left:8px; right:8px; bottom:8px; z-index:7;
+        display:flex; gap:6px; justify-content:center;
+        background:rgba(255,255,255,.72);
+        -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+        border:1px solid rgba(20,51,47,.14); border-radius:999px; padding:6px;
+      }
+      .photo-tools .tool-btn{
+        flex:1 1 0; justify-content:center;
+        min-height:40px; padding:7px 8px; font-size:.85rem;
+        background:rgba(255,255,255,.85); border-radius:999px;
+      }
+      .photo-tools .tool-btn.on{ background:var(--teal); border-color:var(--teal); color:#fff; }
       .photo-actions{ display:none; gap:8px; padding:12px 14px 14px; flex-wrap:wrap; }
       .photo-actions.show{ display:flex; }
       .photo-actions button{
@@ -573,7 +589,7 @@
       <section class="step" data-step="3">
         <div class="card">
           <h2>Suas fotos de postura</h2>
-          <p class="hint">Peça para alguém fotografar você de corpo inteiro, em pé, relaxado, com roupa justa ou de treino, sobre um fundo limpo. Assim que a foto entra, as ferramentas abaixo passam a funcionar <strong>direto sobre a sua foto</strong>: toque com o <strong>alfinete</strong> para marcar o ponto da dor, desenhe com o <strong>pincel de calor</strong> onde ela se espalha e apague com a <strong>borracha</strong>. Você pode <strong>arrastar um alfinete já colocado</strong> para ajustar a posição dele na foto. Ao terminar cada foto, toque em <strong>Salvar marcações</strong> — a ferramenta grava os desenhos na própria imagem, e ela segue registrada assim para as próximas etapas.</p>
+          <p class="hint">Peça para alguém fotografar você de corpo inteiro, em pé, relaxado, com roupa justa ou de treino, sobre um fundo limpo. Assim que a foto entra, as ferramentas passam a funcionar <strong>direto sobre a sua foto</strong>: toque com o <strong>alfinete</strong> para marcar o ponto da dor, desenhe com o <strong>pincel de calor</strong> onde ela se espalha e apague com a <strong>borracha</strong>. As três ferramentas ficam na <strong>barra transparente na parte inferior de cada foto</strong>, pertinho do dedo — e enquanto você marca, a tela fica travada para o arraste não rolar a página. Você pode <strong>arrastar um alfinete já colocado</strong> para ajustar a posição dele na foto. Ao terminar cada foto, toque em <strong>Salvar marcações</strong> — a ferramenta grava os desenhos na própria imagem, e ela segue registrada assim para as próximas etapas.</p>
           <div class="group map-tools">
             <button type="button" class="tool-btn on" data-ptool="pin">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5c0 3.9 5 15 5 15s5-11.1 5-15a5 5 0 0 0-5-5zm0 7.2A2.2 2.2 0 1 1 12 4.8a2.2 2.2 0 0 1 0 4.4z"/></svg>
