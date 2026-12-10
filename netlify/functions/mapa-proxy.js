@@ -19,6 +19,13 @@
  *   envelope cifrado, nunca respostas ou fotos. A chave anon é pública
  *   por desenho (já está no site público) e só permite guardar a ficha
  *   cifrada e buscar por código exato.
+ * - O convite do profissional (GET /auth/v1/verify) também passa pelo
+ *   proxy: o link do convite aponta direto para o host do Supabase, que
+ *   o celular do profissional não alcança. Pelo proxy, a verificação
+ *   redireciona para o site com o token na hash (#access_token=...&
+ *   type=invite) e o site abre o formulário de criar senha. O proxy NÃO
+ *   segue o redirecionamento sozinho (redirect manual) — ele devolve o
+ *   302 + Location para o navegador seguir.
  * - Limite de corpo: 5 MB (a ficha com 4 fotos fica abaixo de 1 MB).
  * - Timeout interno de 8s: se o Supabase não responder, devolve 504 e o
  *   navegador tenta de novo (o envio já tem retry próprio).
@@ -40,7 +47,8 @@ var PERMITIDO = {
   "POST /rest/v1/rpc/sessao_valida": true,
   "POST /auth/v1/token": true,
   "POST /auth/v1/recover": true,
-  "PUT /auth/v1/user": true
+  "PUT /auth/v1/user": true,
+  "GET /auth/v1/verify": true
 };
 
 var MAX_CORPO = 5 * 1024 * 1024;
@@ -92,9 +100,19 @@ exports.handler = async function(event) {
       method: metodo,
       headers: cabecalhos,
       body: (metodo === "GET" || metodo === "HEAD") ? undefined : corpo,
-      signal: ctrl.signal
+      signal: ctrl.signal,
+      /* manual: o proxy NAO segue redirecionamento sozinho. No convite
+         (verify), o Supabase devolve 302 para o site com o token na hash;
+         o navegador é quem deve seguir, senão o token se perde. */
+      redirect: "manual"
     });
     clearTimeout(timer);
+    /* Redirecionamento (só o verify devolve): repassa status + Location
+       para o navegador seguir. Nos demais casos, devolve o corpo. */
+    var location = res.headers && res.headers.get ? res.headers.get("location") : null;
+    if (res.status >= 300 && res.status < 400 && location) {
+      return { statusCode: res.status, headers: { "Location": location }, body: "" };
+    }
     var texto = await res.text();
     return {
       statusCode: res.status,
