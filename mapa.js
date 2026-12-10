@@ -380,8 +380,9 @@ document.addEventListener("click", function(e){
 /* ============ CÓDIGO DA FICHA — 10 caracteres alfanuméricos + especiais ============ */
 /* Especiais seguros para digitar, copiar e colar no WhatsApp e em links:
    sem % (vira %25 em link), sem & ? # (quebram endereço) e sem * (o
-   WhatsApp usa * para negrito). Só ! $ - _ . — o banco aceita um conjunto
-   maior, então códigos antigos com outros especiais continuam válidos. */
+   WhatsApp usa * para negrito). Só ! $ - _ . — IMPORTANTE: o conjunto
+   precisa ser aceito pela restrição codigo_formato do banco (que aceita
+   os especiais antigos E os novos) e pelo ehSoCodigoCurto() do painel. */
 function gerarCodigoProtocolo(){
   var letras = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
   var numeros = "23456789";
@@ -524,8 +525,8 @@ function ehSoCodigoCurto(texto){
   var t = (texto || "").trim();
   if(!t || t.length > 20) return false;
   if(t.indexOf("MAPA1") >= 0 || t.indexOf("{") >= 0) return false;
-  /* 10 caracteres do padrão do protocolo (letras, números e símbolos), com ou sem espaços */
-  return /^[A-Za-z0-9!@#$%&*?]{10}$/.test(t.replace(/\s+/g, ""));
+  /* 10 caracteres do padrão do protocolo (letras, números e símbolos — conjunto antigo e novo), com ou sem espaços */
+  return /^[A-Za-z0-9!@#$%&*?_.-]{10}$/.test(t.replace(/\s+/g, ""));
 }
 function extrairCodigoCompleto(texto){
   /* Aceita o código puro, o código quebrado em linhas pelo WhatsApp e a
@@ -668,13 +669,29 @@ function sbHeaders(extra){
 }
 function guardarFichaNoBanco(codigo, envelope){
   if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
-  return fetch(SUPABASE_URL + "/rest/v1/fichas", {
-    method:"POST", headers: sbHeaders({ "Prefer": "return=minimal" }),
-    body: JSON.stringify({ codigo: codigo, envelope: envelope })
-  }).then(function(r){
-    if(r.ok) return { ok:true };
-    return r.text().then(function(){ return { ok:false, motivo:"http-" + r.status }; });
-  }).catch(function(){ return { ok:false, motivo:"rede" }; });
+  var tentativas = 0;
+  function tenta(){
+    tentativas++;
+    return fetch(SUPABASE_URL + "/rest/v1/fichas", {
+      method:"POST", headers: sbHeaders({ "Prefer": "return=minimal" }),
+      body: JSON.stringify({ codigo: codigo, envelope: envelope })
+    }).then(function(r){
+      if(r.ok) return { ok:true };
+      /* 409 = uma ficha com este código já está guardada (a primeira
+         tentativa chegou ao banco mas a resposta se perdeu, ou o paciente
+         tocou em enviar duas vezes). A ficha está no banco: é sucesso. */
+      if(r.status === 409) return { ok:true };
+      if(r.status >= 500 && tentativas < 2) return esperaETenta();
+      return r.text().then(function(){ return { ok:false, motivo:"http-" + r.status }; });
+    }).catch(function(){
+      if(tentativas < 2) return esperaETenta();
+      return { ok:false, motivo:"rede" };
+    });
+  }
+  function esperaETenta(){
+    return new Promise(function(res){ setTimeout(function(){ tenta().then(res); }, 1500); });
+  }
+  return tenta();
 }
 function buscarFichaNoBanco(codigo){
   if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
