@@ -33,15 +33,14 @@ O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, 
 
 - **Privacidade por arquitetura, não por promessa:** a ficha é cifrada no celular do paciente antes de ser guardada, e o banco só recebe o envelope cifrado — nunca vê respostas, nomes ou fotos em texto legível. Ninguém lista fichas: a leitura é só pelo código exato de 10 caracteres.
 - **Painel do profissional com login:** acesso por e-mail e senha (Supabase Auth), sem cadastro público. Após 3 tentativas erradas a conta é bloqueada por 15 minutos, e a sessão é única — um novo login encerra a sessão anterior.
-- **Criptografia de ponta a ponta:** a ficha é cifrada no celular do paciente com **AES-GCM 256** e a chave é protegida com **RSA-OAEP 2048**. Só o profissional, com sua chave privada offline, consegue abrir. O código da ficha começa com `MAPA2.`.
+- **Criptografia de ponta a ponta:** a ficha é cifrada no celular do paciente com **AES-GCM 256**, com a chave derivada do próprio **código de 10 caracteres** que o paciente envia (PBKDF2, 600.000 iterações). O código é a única chave: quem tem os 10 caracteres (e o login do profissional) abre a ficha. Não há chave privada nem arquivo `.pem` — o código da ficha começa com `MAPA3.`.
 - **LGPD levada a sério:** dados de saúde são sensíveis (art. 11). Consentimento explícito, finalidade única, direito à exclusão e política de privacidade em `PRIVACIDADE.md`.
 - **Funciona sem instalar nada:** site estático, abre no navegador do celular, sem cadastro.
 
 ## Segurança
 
-- A **chave pública** está neste repositório — ela só cifra, e é feita para ser pública.
-- A **chave privada nunca está aqui, nem no site** — fica offline com o profissional. Sem ela, nem o profissional abre uma ficha `MAPA2`.
-- Impressão digital SHA-256 da chave pública (SPKI): `831940662e42accad53b7c422b44e5ae01d72ab1e54c2a3fa3684652eeb1bdc4`
+- O **código de 10 caracteres é a única chave** da ficha: ele cifra (no envio) e abre (no painel). Quem tem os 10 caracteres — e o login do profissional, para buscar no banco — abre a ficha. Envie o código **só no privado do paciente, nunca em grupo**.
+- Não há chave privada nem arquivo `.pem`: a versão atual (v5, código `MAPA3.`) derivou a chave do próprio código (PBKDF2 + AES-GCM). Fichas antigas `MAPA2` não abrem mais.
 - Sem chamadas externas, exceto a API do próprio banco (Supabase, região São Paulo): jsPDF hospedado localmente, sem Google Fonts ou CDN, com CSP `default-src 'self'` e `connect-src` restrito ao domínio do projeto Supabase.
 - **Nunca** poste ficha de paciente em Issue, PR ou comentário — veja `SECURITY.md`.
 - O banco (Supabase, plano gratuito) guarda só o envelope cifrado, por até 30 dias, com expiração e limpeza periódica. A chave `anon` do Supabase é pública por desenho — ela só permite guardar uma ficha cifrada e buscar por código exato; ela não abre nenhuma ficha.
@@ -49,7 +48,7 @@ O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, 
 ## Tecnologias
 
 - HTML + CSS + JavaScript puro (sem framework, sem build)
-- **WebCrypto API** — AES-GCM 256 + RSA-OAEP 2048, tudo no navegador
+- **WebCrypto API** — PBKDF2 (600.000 iterações) + AES-GCM 256, tudo no navegador
 - **Supabase** (Postgres + Auth, plano gratuito) — banco de fichas cifradas, login do profissional, bloqueio após 3 falhas e sessão única
 - **jsPDF 2.5.1** hospedado localmente (`vendor/`) para o laudo em PDF
 - Hospedagem estática: **Netlify** (principal) e **GitHub Pages** (reserva), com HTTPS

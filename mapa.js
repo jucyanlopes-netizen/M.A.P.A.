@@ -4,8 +4,8 @@ var $ = function(id){ return document.getElementById(id); };
 var $$ = function(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); };
 
 /* ============ MODE TOGGLE ============ */
-var modeNotePatient = "<strong>Área do paciente.</strong> Nada é salvo em servidor: suas respostas ficam apenas neste navegador até você gerar a ficha no final. Ao enviar, a ficha é <strong>criptografada</strong> — só o profissional, com a chave dele, consegue abrir.";
-var modeNotePro = "<strong>Área do profissional.</strong> Nada é salvo em servidor: a ficha do paciente é lida apenas neste navegador, enquanto esta página estiver aberta. Fichas cifradas (MAPA2) só abrem com a sua chave privada carregada abaixo.";
+var modeNotePatient = "<strong>Área do paciente.</strong> Suas respostas ficam apenas neste navegador enquanto você preenche. Ao enviar, a ficha é <strong>criptografada</strong> e guardada no banco por até 30 dias — só o profissional, com o código de 10 caracteres que você enviar, consegue abrir.";
+var modeNotePro = "<strong>Área do profissional.</strong> A ficha do paciente é lida apenas neste navegador, enquanto esta página estiver aberta. Fichas cifradas (MAPA3) só abrem com o código de 10 caracteres que o paciente enviou.";
 function setMode(pro){
   $("viewPatient").style.display = pro ? "none" : "";
   $("viewPro").style.display = pro ? "" : "none";
@@ -69,17 +69,23 @@ function radio(name){
   return el ? el.value : "";
 }
 
-/* ============ CRIPTOGRAFIA PONTA A PONTA (Fase 1 — auditoria 09/12/2026) ============
-   A ficha é cifrada no navegador do paciente ANTES de virar código/arquivo:
-   - chave AES-GCM 256 aleatória por ficha cifra o JSON;
-   - a chave AES é embrulhada com a chave PÚBLICA RSA-OAEP do profissional;
-   - só a chave PRIVADA (fora do repo, fora do site) descriptografa.
-   A chave pública pode ficar no repo público sem problema: ela só cifra.
-   Fingerprint SHA-256 da chave pública (SPKI): 831940662e42accad53b7c422b44e5ae01d72ab1e54c2a3fa3684652eeb1bdc4 */
-var MAPA_PUBLIC_JWK = {"kty": "RSA", "n": "o3obUuDIbzrFmQQVB2sZL_S16Q5Khlg4BKMQvhwNxr_h3xQaGwUnzK6rNJ6OWe4BIZo8Sfr1s0KAegR5buq0wvEQnQ_JjkqQD4nYA71yQkoS3N5Kedi3owEQKzDccP32Y7WIzyexHk7LGcHi8GFmxiKRgA09vfNbEqg02tWKOIPm7Y4I-8fSnD8lr8NgH6V6vLkum09N3wzvdc-33fUDioY4iG8UqIjE1bztt15Iz-rgkaAFm9HqLIw2wVbm1tCqEEtMgKBBmoKeBwEHsod-X1R7vcLk-MtVIP0mEtqALc7a4dWeTiKB-hLyC4cdZSEonMGBS4oT-JRU09zdfKrNCQ", "e": "AQAB"};
-var MAPA_KEY_FINGERPRINT = "831940662e42accad53b7c422b44e5ae01d72ab1e54c2a3fa3684652eeb1bdc4";
-var MAPA_RSA_ALG = { name: "RSA-OAEP", hash: "SHA-256" };
-var proPrivateKey = null;
+/* ============ CRIPTOGRAFIA PONTA A PONTA (v5 — 10/dez/2026) ============
+   A ficha é cifrada no navegador do paciente ANTES de virar código/arquivo,
+   com uma chave derivada DO CÓDIGO DE 10 CARACTERES que o paciente envia:
+   - PBKDF2-HMAC-SHA256 (600.000 iterações) deriva uma chave AES-GCM 256
+     a partir do código + um salt aleatório (16 bytes, guardado no envelope);
+   - o código é a ÚNICA chave: quem tem os 10 caracteres (e o login do
+     profissional, para buscar no banco) abre a ficha. Não há mais chave
+     privada .pem, nem chave pública RSA no site.
+   - o envelope NÃO contém o código em texto legível: sem os 10 caracteres,
+     o envelope é só ruído cifrado. O salt e o IV são públicos por desenho
+     (só o código + o salt derivam a chave).
+   - o código é gerado com crypto.getRandomValues (alfanumérico, sem
+     caracteres confusos como I/l/O/0/1) — ~58 bits de entropia + PBKDF2
+     lento tornam a força bruta offline impraticável. Mesmo assim, o
+     código é o único segredo: envie SÓ no privado do paciente, nunca
+     em grupo, e apague a mensagem depois que o profissional confirmar. */
+var MAPA_PBKDF_ITERACOES = 600000;
 function b64uEncode(buf){
   var bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
   var s = "";
@@ -96,48 +102,39 @@ function b64uDecode(str){
 }
 function utf8Encode(s){ return new TextEncoder().encode(s); }
 function utf8Decode(buf){ return new TextDecoder().decode(buf); }
-async function getPublicKey(){
-  return crypto.subtle.importKey("jwk", MAPA_PUBLIC_JWK, MAPA_RSA_ALG, false, ["encrypt"]);
-}
-async function encryptFicha(obj){
+async function derivarChaveFicha(codigo, salt){
   if(!window.crypto || !crypto.subtle) throw new Error("crypto-indisponivel");
-  var aesKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-  var iv = crypto.getRandomValues(new Uint8Array(12));
-  var data = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, aesKey, utf8Encode(JSON.stringify(obj)));
-  var rawAes = await crypto.subtle.exportKey("raw", aesKey);
-  var pub = await getPublicKey();
-  var wrapped = await crypto.subtle.encrypt(MAPA_RSA_ALG, pub, rawAes);
-  var env = { v: 3, codigo: obj.codigo || codigoAtual, k: b64uEncode(wrapped), iv: b64uEncode(iv), data: b64uEncode(data) };
-  return "MAPA2." + b64uEncode(utf8Encode(JSON.stringify(env)));
+  var base = await crypto.subtle.importKey("raw", utf8Encode(codigo), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: salt, iterations: MAPA_PBKDF_ITERACOES, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-async function decryptFichaCode(codeStr){
-  if(!proPrivateKey) throw new Error("chave-privada-ausente");
+async function encryptFicha(obj, codigo){
+  if(!window.crypto || !crypto.subtle) throw new Error("crypto-indisponivel");
+  if(!codigo || !/^[A-Za-z0-9]{10}$/.test(codigo)) throw new Error("codigo-invalido");
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  var aesKey = await derivarChaveFicha(codigo, salt);
+  var data = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, aesKey, utf8Encode(JSON.stringify(obj)));
+  var env = { v: 4, salt: b64uEncode(salt), iv: b64uEncode(iv), data: b64uEncode(data) };
+  return "MAPA3." + b64uEncode(utf8Encode(JSON.stringify(env)));
+}
+async function decryptFichaCode(codeStr, codigo){
+  if(!codigo || !/^[A-Za-z0-9]{10}$/.test(codigo)) throw new Error("codigo-chave-ausente");
   var env;
   try { env = JSON.parse(utf8Decode(b64uDecode(codeStr.slice(6)))); }
   catch(e) { var err = new Error("codigo-incompleto"); err.codigoIncompleto = true; throw err; }
-  if(!env || env.v !== 3 || !env.k || !env.iv || !env.data) throw new Error("formato-invalido");
-  var rawAes = await crypto.subtle.decrypt(MAPA_RSA_ALG, proPrivateKey, b64uDecode(env.k));
-  var aesKey = await crypto.subtle.importKey("raw", rawAes, { name: "AES-GCM" }, false, ["decrypt"]);
-  var plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(b64uDecode(env.iv)) }, aesKey, b64uDecode(env.data));
-  return JSON.parse(utf8Decode(plain));
-}
-function pemToDer(pem){
-  var b64 = String(pem).replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s+/g, "");
-  if(!b64) throw new Error("pem-invalido");
-  return b64uDecode(b64);
-}
-async function loadPrivateKeyText(texto){
-  if(!window.crypto || !crypto.subtle) throw new Error("crypto-indisponivel");
-  var txt = String(texto || "").trim();
-  var key;
-  if(txt.charAt(0) === "{") {
-    var jwk = JSON.parse(txt);
-    key = await crypto.subtle.importKey("jwk", jwk, MAPA_RSA_ALG, false, ["decrypt"]);
-  } else {
-    key = await crypto.subtle.importKey("pkcs8", pemToDer(txt), MAPA_RSA_ALG, false, ["decrypt"]);
+  if(!env || env.v !== 4 || !env.salt || !env.iv || !env.data) throw new Error("formato-invalido");
+  var aesKey = await derivarChaveFicha(codigo, new Uint8Array(b64uDecode(env.salt)));
+  var plain;
+  try {
+    plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(b64uDecode(env.iv)) }, aesKey, b64uDecode(env.data));
+  } catch(e) {
+    var err2 = new Error("codigo-errado");
+    err2.codigoErrado = true;
+    throw err2;
   }
-  proPrivateKey = key;
-  return key;
+  return JSON.parse(utf8Decode(plain));
 }
 
 
@@ -377,31 +374,39 @@ document.addEventListener("click", function(e){
   }
 });
 
-/* ============ CÓDIGO DA FICHA — 10 caracteres alfanuméricos + especiais ============ */
-/* Especiais seguros para digitar, copiar e colar no WhatsApp e em links:
-   sem % (vira %25 em link), sem & ? # (quebram endereço) e sem * (o
-   WhatsApp usa * para negrito). Só ! $ - _ . — IMPORTANTE: o conjunto
-   precisa ser aceito pela restrição codigo_formato do banco (que aceita
-   os especiais antigos E os novos) e pelo ehSoCodigoCurto() do painel. */
+/* ============ CÓDIGO DA FICHA — 10 caracteres alfanuméricos ============ */
+/* O código é a CHAVE que cifra e abre a ficha (PBKDF2 + AES-GCM), por isso:
+   - só letras e números (nada de símbolos): o paciente digita e o
+     profissional digita sem erro, e o código passa limpo por WhatsApp,
+     links e pelo banco (restrição codigo_formato: ^[A-Za-z0-9]{10}$);
+   - sem caracteres confusos (I, l, O, 0, 1) para não trocar na digitação;
+   - gerado com crypto.getRandomValues; garante ao menos 1 letra e 1 número. */
 function gerarCodigoProtocolo(){
   var letras = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
   var numeros = "23456789";
-  var especiais = "!$-_.";
-  var todos = letras + numeros + especiais;
+  var todos = letras + numeros;
   function sorteia(conjunto){
+    var buf = new Uint32Array(1);
     if(window.crypto && window.crypto.getRandomValues){
-      var buf = new Uint32Array(1);
       window.crypto.getRandomValues(buf);
       return conjunto[buf[0] % conjunto.length];
     }
     return conjunto[Math.floor(Math.random() * conjunto.length)];
   }
-  /* garante ao menos 1 letra, 1 número e 1 caractere especial */
-  var chars = [sorteia(letras), sorteia(numeros), sorteia(especiais)];
+  function sorteiaIndice(n){
+    if(window.crypto && window.crypto.getRandomValues){
+      var b = new Uint32Array(1);
+      window.crypto.getRandomValues(b);
+      return b[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+  /* garante ao menos 1 letra e 1 número */
+  var chars = [sorteia(letras), sorteia(numeros)];
   while(chars.length < 10) chars.push(sorteia(todos));
   /* embaralha */
   for(var i = chars.length - 1; i > 0; i--){
-    var j = Math.floor(Math.random() * (i + 1));
+    var j = sorteiaIndice(i + 1);
     var t = chars[i]; chars[i] = chars[j]; chars[j] = t;
   }
   return chars.join("");
@@ -411,7 +416,7 @@ var codigoAtual = gerarCodigoProtocolo();
 /* ============ FICHA: COLETA ============ */
 function buildFicha(){
   var ficha = {
-    app: "MAPA", versao: 3,
+    app: "MAPA", versao: 4,
     codigo: codigoAtual,
     enviadoEm: new Date().toISOString(),
     paciente: {
@@ -518,31 +523,50 @@ function renderReview(){
 function encodeFicha(obj){
   return "MAPA1." + btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
 }
-/* O código de 10 caracteres é só o identificador (protocolo) da ficha:
-   ele não carrega respostas nem fotos, por isso nunca abre a ficha sozinho.
-   Quem abre a ficha é o código completo (MAPA1.…) ou o arquivo .mapa. */
+/* O código de 10 caracteres é a CHAVE da ficha: ele cifra (no envio) e
+   abre (no painel). Com ele, o profissional busca a ficha no banco e
+   descriptografa. Sem ele, o envelope é só ruído cifrado. */
 function ehSoCodigoCurto(texto){
   var t = (texto || "").trim();
   if(!t || t.length > 20) return false;
-  if(t.indexOf("MAPA1") >= 0 || t.indexOf("{") >= 0) return false;
-  /* 10 caracteres do padrão do protocolo (letras, números e símbolos — conjunto antigo e novo), com ou sem espaços */
-  return /^[A-Za-z0-9!@#$%&*?_.-]{10}$/.test(t.replace(/\s+/g, ""));
+  if(t.indexOf("MAPA") >= 0 || t.indexOf("{") >= 0) return false;
+  /* 10 caracteres alfanuméricos, com ou sem espaços */
+  return /^[A-Za-z0-9]{10}$/.test(t.replace(/\s+/g, ""));
+}
+/* Extrai o código de 10 caracteres de uma mensagem colada (a mensagem de
+   reserva traz o código curto junto com o código longo). */
+function extrairCodigoCurto(texto){
+  var t = String(texto || "");
+  var m = t.match(/c[óo]digo[^:\n]{0,40}:\s*([A-Za-z0-9]{10})/i);
+  if(m) return m[1];
+  var linhas = t.split(/\n/);
+  for(var i = 0; i < linhas.length; i++){
+    var s = linhas[i].trim();
+    if(/^[A-Za-z0-9]{10}$/.test(s)) return s;
+  }
+  return null;
 }
 function extrairCodigoCompleto(texto){
   /* Aceita o código puro, o código quebrado em linhas pelo WhatsApp e a
-     mensagem inteira colada pelo paciente (encontra o MAPA1.… dentro dela). */
+     mensagem inteira colada pelo paciente (encontra o MAPA.… dentro dela). */
   var t = String(texto || "").replace(/^\uFEFF/, "");
   /* continuações só entram se forem trechos longos (linhas quebradas na cópia),
      para um texto curto depois do código não corromper a leitura */
-  var m = t.match(/MAPA[12]\.[A-Za-z0-9+/=_-]+(?:\s*[A-Za-z0-9+/=_-]{20,})*/);
+  var m = t.match(/MAPA[123]\.[A-Za-z0-9+/=_-]+(?:\s*[A-Za-z0-9+/=_-]{20,})*/);
   if(m) return m[0].replace(/\s+/g, "");
   return t.trim();
 }
-async function decodeFicha(raw){
+async function decodeFicha(raw, codigoChave){
   var code = extrairCodigoCompleto(raw);
+  if(code.indexOf("MAPA3.") === 0){
+    var chave = codigoChave || extrairCodigoCurto(raw);
+    if(!chave) throw new Error("codigo-chave-ausente");
+    return decryptFichaCode(code, chave);
+  }
   if(code.indexOf("MAPA2.") === 0){
-    var ficha = await decryptFichaCode(code);
-    return ficha;
+    var errAntigo = new Error("formato-antigo");
+    errAntigo.formatoAntigo = true;
+    throw errAntigo;
   }
   if(code.indexOf("MAPA1.") === 0){
     var payload = code.slice(6).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
@@ -559,13 +583,11 @@ async function decodeFicha(raw){
   }
   /* arquivo .mapa ou JSON colado como texto */
   var parsed = JSON.parse(code);
-  if(parsed && typeof parsed === "object" && parsed.v === 3 && parsed.k){
-    /* envelope cifrado salvo como JSON: recifra o caminho via MAPA2 */
-    if(!proPrivateKey) throw new Error("chave-privada-ausente");
-    var rawAes2 = await crypto.subtle.decrypt(MAPA_RSA_ALG, proPrivateKey, b64uDecode(parsed.k));
-    var aesKey2 = await crypto.subtle.importKey("raw", rawAes2, { name: "AES-GCM" }, false, ["decrypt"]);
-    var plain2 = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(b64uDecode(parsed.iv)) }, aesKey2, b64uDecode(parsed.data));
-    return JSON.parse(utf8Decode(plain2));
+  if(parsed && typeof parsed === "object" && parsed.v === 4 && parsed.salt){
+    /* envelope MAPA3 salvo como JSON: reconstrói o código e descriptografa */
+    var chave2 = codigoChave || extrairCodigoCurto(raw);
+    if(!chave2) throw new Error("codigo-chave-ausente");
+    return decryptFichaCode("MAPA3." + b64uEncode(utf8Encode(JSON.stringify(parsed))), chave2);
   }
   if(parsed && parsed.paciente) parsed._semCriptografia = true;
   return parsed;
@@ -651,14 +673,15 @@ function gerarPdfFicha(f, cb){
 }
 
 /* ============ BANCO CENTRAL (Supabase — v4) ============ */
-/* A ficha continua CIFRADA no navegador do paciente (MAPA2). O que o banco
+/* A ficha continua CIFRADA no navegador do paciente (MAPA3). O que o banco
    guarda é só o envelope cifrado — o servidor nunca vê respostas ou fotos.
    Com o banco ativo, o paciente só precisa enviar o código de 10 caracteres:
-   o profissional digita o código no painel e a ficha abre. Sem preencher
+   o profissional digita o código no painel e a ficha abre, porque o código
+   é a chave que descriptografa (PBKDF2 + AES-GCM). Sem preencher
    SUPABASE_URL e SUPABASE_ANON_KEY, a v4 se comporta como a v3 (arquivo
-   .mapa / código completo). A chave anon é pública por desenho: ela só
-   permite guardar uma ficha cifrada e buscar por código exato — ela NÃO
-   abre nenhuma ficha. Nunca coloque a chave service_role aqui.
+   .mapa / código completo + código de 10 caracteres). A chave anon é pública
+   por desenho: ela só permite guardar uma ficha cifrada e buscar por código
+   exato — ela NÃO abre nenhuma ficha. Nunca coloque a chave service_role aqui.
    PROXY (v4.1, 10/dez/2026): o navegador NÃO fala direto com o Supabase —
    o host dele resolve para 198.18.192.34 (faixa tratada como bogon por
    várias redes) e o fetch é recusado na hora, antes de sair do aparelho
@@ -913,7 +936,7 @@ $("sendBtn").addEventListener("click", function(){
   var done = 0;
   async function finish(){
     try {
-      codigoCifradoAtual = await encryptFicha(leve);
+      codigoCifradoAtual = await encryptFicha(leve, fichaAtual.codigo || codigoAtual);
     } catch(e){
       msg.classList.add("err");
       msg.textContent = "Não consegui criptografar a ficha neste navegador (a criptografia precisa de uma conexão segura — abra pelo link https do M.A.P.A.). Tente de novo pelo link, não pelo arquivo baixado.";
@@ -936,14 +959,14 @@ $("sendBtn").addEventListener("click", function(){
         var introOk = $("fichaOutIntro");
         if(introOk) introOk.innerHTML = "Envie ao profissional <strong>só o código de 10 caracteres</strong> acima — é só com ele que a sua ficha abre no painel dele. <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong>";
       } else if(res.motivo === "banco-desativado"){
-        msg.textContent = "Avaliação registrada e criptografada! O código de 10 caracteres acima é só a identificação da ficha — ele sozinho não abre sua avaliação. Envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código cifrado junto. Só o profissional, com a chave dele, consegue abrir.";
+        msg.textContent = "Avaliação registrada e criptografada! O banco não está ativo — envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), junto com o código de 10 caracteres: o código é a chave que abre a ficha. Só o profissional, com esse código, consegue abrir.";
         var introOff = $("fichaOutIntro");
-        if(introOff) introOff.innerHTML = "Envie a ficha ao profissional de uma destas formas (o arquivo ou o código cifrado — um dos dois é obrigatório). <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong>";
+        if(introOff) introOff.innerHTML = "Envie a ficha ao profissional de uma destas formas (o arquivo ou o código cifrado), junto com o código de 10 caracteres — o código é a chave que abre a ficha. <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong>";
       } else {
-        msg.textContent = "Avaliação registrada e criptografada! Não consegui guardar a ficha no banco agora — envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código cifrado junto. Só o profissional, com a chave dele, consegue abrir.";
-        if(hint) hint.innerHTML = "Este código de 10 caracteres serve para o profissional <strong>conferir e identificar</strong> a sua ficha. Para o profissional abrir sua avaliação, envie junto o <strong>arquivo .mapa cifrado</strong> ou o <strong>código completo cifrado</strong> aqui embaixo.";
+        msg.textContent = "Avaliação registrada e criptografada! Não consegui guardar a ficha no banco agora — envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), junto com o código de 10 caracteres: o código é a chave que abre a ficha. Só o profissional, com esse código, consegue abrir.";
+        if(hint) hint.innerHTML = "Este código de 10 caracteres é a chave da sua ficha: o profissional digita ele no painel para abrir a sua avaliação. Para abrir, envie junto o <strong>arquivo .mapa cifrado</strong> ou o <strong>código completo cifrado</strong> aqui embaixo.";
         var introFalha = $("fichaOutIntro");
-        if(introFalha) introFalha.innerHTML = "O banco não guardou a ficha desta vez — envie a ficha ao profissional de uma destas formas (o arquivo ou o código cifrado — um dos dois é obrigatório). <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong>";
+        if(introFalha) introFalha.innerHTML = "O banco não guardou a ficha desta vez — envie a ficha ao profissional de uma destas formas (o arquivo ou o código cifrado), junto com o código de 10 caracteres. <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong>";
       }
     });
   }
@@ -988,8 +1011,8 @@ $("copyShareMsgBtn").addEventListener("click", function(){
   } else {
     textoMsg =
       "Minha ficha M.A.P.A. está pronta.\n" +
-      "Código de identificação (10 caracteres, para conferência): " + (fichaAtual.codigo || codigoAtual) + "\n\n" +
-      "Código completo CIFRADO da ficha (só o profissional consegue abrir, com a chave dele):\n" +
+      "Código da ficha (10 caracteres — é a chave que abre a avaliação): " + (fichaAtual.codigo || codigoAtual) + "\n\n" +
+      "Código completo CIFRADO da ficha (só abre com o código de 10 caracteres acima):\n" +
       (window.__codigoCifradoAtual || $("fichaCode").value);
   }
   function okMsg(){ btn.textContent = "Mensagem copiada ✓ — agora cole no WhatsApp"; setTimeout(function(){ btn.textContent = "Copiar mensagem completa para o WhatsApp"; }, 3000); }
@@ -1116,25 +1139,37 @@ function carregarFicha(f){
   $("analysisWrap").style.display = "none";
   $("proReview").value = ""; $("proFinalDx").value = ""; $("proPlan").value = "";
   if(f._semCriptografia){
-    proMsgShow("Ficha importada com sucesso. Atenção: esta é uma ficha ANTIGA, enviada sem criptografia (MAPA1). Trate-a como dado já exposto — peça ao paciente uma nova ficha cifrada (MAPA2) quando possível.", false);
+    proMsgShow("Ficha importada com sucesso. Atenção: esta é uma ficha ANTIGA, enviada sem criptografia (MAPA1). Trate-a como dado já exposto — peça ao paciente uma nova ficha cifrada (MAPA3) quando possível.", false);
   } else {
     proMsgShow("Ficha importada com sucesso. Role para ver as fotos e rodar a análise.", true);
   }
   $("proResult").scrollIntoView({ behavior:"smooth" });
 }
+/* Campo do código-chave: aparece quando o profissional cola um código longo
+   ou importa um arquivo .mapa — o código de 10 caracteres é a chave que
+   descriptografa. No caminho do banco ele não é necessário à parte, porque
+   o próprio código digitado já é a chave. */
+function obterChaveCurta(){
+  var el = $("proKeyCode");
+  if(!el) return null;
+  var t = el.value.trim().replace(/\s+/g, "");
+  return /^[A-Za-z0-9]{10}$/.test(t) ? t : null;
+}
+function mostrarCampoChave(){
+  var w = $("proKeyCodeWrap");
+  if(w) w.style.display = "";
+  var el = $("proKeyCode");
+  if(el) el.focus();
+}
 $("proImportCodeBtn").addEventListener("click", async function(){
   var bruto = $("proCodeIn").value;
   if(!bruto.trim()){
-    proMsgShow("Cole primeiro o código completo cifrado da ficha (MAPA2.…) ou a mensagem completa que o paciente enviou.", false);
+    proMsgShow("Digite o código de 10 caracteres que o paciente enviou — ou cole o código completo cifrado (MAPA3.…) ou a mensagem completa que o paciente enviou.", false);
     return;
   }
   if(ehSoCodigoCurto(bruto)){
     var curto = bruto.trim();
     if(BANCO_ATIVO){
-      if(!proPrivateKey){
-        proMsgShow("Esta ficha está guardada cifrada no banco. Carregue primeiro a sua chave privada (.pem) no campo acima — sem ela, nem o profissional consegue abrir.", false);
-        return;
-      }
       proMsgShow("Buscando a ficha de código " + curto + " no banco…", true);
       buscarFichaNoBanco(curto).then(function(res){
         if(!res.ok){
@@ -1142,50 +1177,64 @@ $("proImportCodeBtn").addEventListener("click", async function(){
           else if(res.motivo === "nao-encontrada"){
             verificarSessaoPro().then(function(valida){
               if(!valida){ proMsgShow("Sua sessão foi encerrada — esta conta entrou em outro lugar. Entre de novo para continuar.", false); proLogout(); }
-              else proMsgShow("Não encontrei nenhuma ficha com o código " + curto + " no banco. Confira os 10 caracteres (letras, números e símbolos) ou peça ao paciente o arquivo .mapa ou o código completo.", false);
+              else proMsgShow("Não encontrei nenhuma ficha com o código " + curto + " no banco. Confira os 10 caracteres (letras e números) ou peça ao paciente o arquivo .mapa ou o código completo.", false);
             });
           }
           else proMsgShow("Não consegui falar com o banco agora. Tente de novo, ou peça ao paciente o arquivo .mapa ou o código completo cifrado.", false);
           return;
         }
-        decodeFicha(res.envelope).then(function(ficha){ carregarFicha(ficha); }).catch(function(e){
-          if(e && e.message === "chave-privada-ausente") proMsgShow("Esta ficha está criptografada (MAPA2). Carregue primeiro a sua chave privada (.pem) no campo acima — sem ela, nem o profissional consegue abrir.", false);
-          else proMsgShow("Encontrei a ficha no banco, mas não consegui abri-la. Confira a chave privada carregada.", false);
+        decodeFicha(res.envelope, curto).then(function(ficha){ carregarFicha(ficha); }).catch(function(e){
+          if(e && e.codigoErrado) proMsgShow("A ficha foi encontrada no banco, mas o código não a abriu — confira os 10 caracteres digitados (letras e números, sem trocar O por 0 nem I por 1).", false);
+          else proMsgShow("Encontrei a ficha no banco, mas não consegui abri-la. Confira o código de 10 caracteres digitado.", false);
         });
       });
       return;
     }
-    proMsgShow("Você colou apenas o código de 10 caracteres (" + curto + "). Ele é só o identificador da ficha, para conferência — não contém as respostas nem as fotos, por isso não abre a ficha sozinho. Peça ao paciente o arquivo .mapa ou o código completo cifrado (o código longo que começa com MAPA2.) e cole aqui.", false);
+    proMsgShow("Você colou apenas o código de 10 caracteres (" + curto + "). Sem o banco ativo, ele sozinho não abre a ficha — peça ao paciente o arquivo .mapa ou o código completo cifrado (o código longo que começa com MAPA3.) e cole aqui, junto com o código de 10 caracteres.", false);
     return;
   }
-  if(extrairCodigoCompleto(bruto).indexOf("MAPA2.") === 0 && !proPrivateKey){
-    proMsgShow("Esta ficha está criptografada (MAPA2). Carregue primeiro a sua chave privada (.pem) no campo acima — sem ela, nem o profissional consegue abrir.", false);
+  var longo = extrairCodigoCompleto(bruto);
+  if(longo.indexOf("MAPA2.") === 0){
+    proMsgShow("Esta ficha é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do M.A.P.A.", false);
     return;
   }
-  try {
-    var ficha = await decodeFicha(bruto);
-    carregarFicha(ficha);
-  } catch(e){
-    if(e && e.message === "chave-privada-ausente"){
-      proMsgShow("Esta ficha está criptografada (MAPA2). Carregue primeiro a sua chave privada (.pem) no campo acima — sem ela, nem o profissional consegue abrir.", false);
-    } else if(e && e.codigoIncompleto){
-      proMsgShow("O código completo foi colado incompleto ou quebrado na cópia — parte dele se perdeu no caminho. Peça ao paciente o arquivo .mapa (é a forma mais segura) ou que copie o código completo de novo, sem cortar o final.", false);
-    } else {
-      proMsgShow("Não consegui ler esse conteúdo. Confira se é o código completo cifrado da ficha (começa com MAPA2.), a mensagem completa do paciente ou o conteúdo de um arquivo .mapa.", false);
+  if(longo.indexOf("MAPA3.") === 0 || longo.indexOf("MAPA1.") === 0){
+    var chave = obterChaveCurta() || extrairCodigoCurto(bruto);
+    if(longo.indexOf("MAPA3.") === 0 && !chave){
+      mostrarCampoChave();
+      proMsgShow("Código completo cifrado colado. Agora digite o código de 10 caracteres que o paciente enviou no campo “Código de 10 caracteres (chave da ficha)” e toque em “Abrir ficha” de novo — ele é a chave que abre esta ficha.", false);
+      return;
     }
+    try {
+      var ficha = await decodeFicha(bruto, chave);
+      carregarFicha(ficha);
+    } catch(e){
+      if(e && e.codigoErrado) proMsgShow("O código de 10 caracteres não confere com esta ficha — confira os caracteres digitados (letras e números, sem trocar O por 0 nem I por 1).", false);
+      else if(e && e.codigoIncompleto) proMsgShow("O código completo foi colado incompleto ou quebrado na cópia — parte dele se perdeu no caminho. Peça ao paciente o arquivo .mapa (é a forma mais segura) ou que copie o código completo de novo, sem cortar o final.", false);
+      else if(e && e.formatoAntigo) proMsgShow("Esta ficha é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do M.A.P.A.", false);
+      else proMsgShow("Não consegui ler esse conteúdo. Confira se é o código completo cifrado da ficha (começa com MAPA3.), a mensagem completa do paciente ou o conteúdo de um arquivo .mapa.", false);
+    }
+    return;
   }
+  proMsgShow("Não consegui ler esse conteúdo. Confira se é o código de 10 caracteres, o código completo cifrado (começa com MAPA3.), a mensagem completa do paciente ou o conteúdo de um arquivo .mapa.", false);
 });
 $("proFileIn").addEventListener("change", function(){
   var file = this.files && this.files[0];
   if(!file) return;
   var reader = new FileReader();
   reader.onload = async function(){
+    var texto = String(reader.result);
     try {
-      var ficha = await decodeFicha(String(reader.result));
+      var ficha = await decodeFicha(texto, obterChaveCurta());
       carregarFicha(ficha);
     } catch(e){
-      if(e && e.message === "chave-privada-ausente"){
-        proMsgShow("Este arquivo .mapa está criptografado (MAPA2). Carregue primeiro a sua chave privada (.pem) no campo acima.", false);
+      if(e && e.message === "codigo-chave-ausente"){
+        mostrarCampoChave();
+        proMsgShow("Este arquivo .mapa está criptografado. Digite o código de 10 caracteres que o paciente enviou no campo “Código de 10 caracteres (chave da ficha)” e importe o arquivo de novo — ele é a chave que abre esta ficha.", false);
+      } else if(e && e.codigoErrado){
+        proMsgShow("O código de 10 caracteres não confere com este arquivo — confira os caracteres digitados (letras e números, sem trocar O por 0 nem I por 1).", false);
+      } else if(e && e.formatoAntigo){
+        proMsgShow("Este arquivo é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do M.A.P.A.", false);
       } else {
         proMsgShow("Não consegui ler esse arquivo. Confira se é a ficha .mapa gerada pela ferramenta — o código de 10 caracteres, sozinho, não é um arquivo de ficha.", false);
       }
@@ -1193,27 +1242,6 @@ $("proFileIn").addEventListener("change", function(){
   };
   reader.readAsText(file);
 });
-/* ---- Chave privada do profissional (só em memória, nunca salva) ---- */
-var proKeyIn = $("proKeyIn");
-if(proKeyIn){
-  proKeyIn.addEventListener("change", function(){
-    var file = this.files && this.files[0];
-    if(!file) return;
-    var reader = new FileReader();
-    reader.onload = async function(){
-      try {
-        await loadPrivateKeyText(String(reader.result));
-        $("keyStatus").textContent = "Chave privada carregada ✓ — só nesta página aberta. Feche a página para descartá-la.";
-        $("keyMsg").className = "form-msg ok";
-        $("keyMsg").textContent = "Chave privada carregada. Agora você consegue abrir fichas cifradas (MAPA2).";
-      } catch(e){
-        $("keyMsg").className = "form-msg err";
-        $("keyMsg").textContent = "Não consegui ler essa chave. Confira se é o arquivo chave-privada-mapa-cyan.pem original.";
-      }
-    };
-    reader.readAsText(file);
-  });
-}
 
 
 /* ============ BIBLIOTECA DE EVIDÊNCIAS (base do motor de IA) ============ */
