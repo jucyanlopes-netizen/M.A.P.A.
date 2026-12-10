@@ -21,7 +21,7 @@ O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, 
 2. **Fotografa a própria postura** — frente, costas e lado, com guia de como fotografar.
 3. **Marca a dor direto nas fotos** — alfinete para o ponto exato da dor e pincel em mapa de calor para a área, com ajuste de tamanho e transparência.
 4. **Responde sobre corpo, mente e rotina** — sono, estresse, medo de se movimentar e padrões posturais do dia a dia (trabalho sentado, telas, treino).
-5. **Envia a ficha criptografada** — nada fica salvo em servidor: a ficha sai do celular dele já cifrada, por WhatsApp ou arquivo.
+5. **Envia a ficha criptografada** — a ficha sai do celular dele já cifrada e fica guardada cifrada no banco por até 30 dias. Ele só precisa mandar o **código de 10 caracteres** pelo WhatsApp: é só com ele que o profissional abre a ficha.
 
 ## O que o profissional recebe
 
@@ -31,7 +31,8 @@ O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, 
 
 ## Por que é diferente
 
-- **Privacidade por arquitetura, não por promessa:** não há servidor, banco de dados, login nem analytics. Os dados vivem só no navegador do paciente até ele enviar.
+- **Privacidade por arquitetura, não por promessa:** a ficha é cifrada no celular do paciente antes de ser guardada, e o banco só recebe o envelope cifrado — nunca vê respostas, nomes ou fotos em texto legível. Ninguém lista fichas: a leitura é só pelo código exato de 10 caracteres.
+- **Painel do profissional com login:** acesso por e-mail e senha (Supabase Auth), sem cadastro público. Após 3 tentativas erradas a conta é bloqueada por 15 minutos, e a sessão é única — um novo login encerra a sessão anterior.
 - **Criptografia de ponta a ponta:** a ficha é cifrada no celular do paciente com **AES-GCM 256** e a chave é protegida com **RSA-OAEP 2048**. Só o profissional, com sua chave privada offline, consegue abrir. O código da ficha começa com `MAPA2.`.
 - **LGPD levada a sério:** dados de saúde são sensíveis (art. 11). Consentimento explícito, finalidade única, direito à exclusão e política de privacidade em `PRIVACIDADE.md`.
 - **Funciona sem instalar nada:** site estático, abre no navegador do celular, sem cadastro.
@@ -41,13 +42,15 @@ O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, 
 - A **chave pública** está neste repositório — ela só cifra, e é feita para ser pública.
 - A **chave privada nunca está aqui, nem no site** — fica offline com o profissional. Sem ela, nem o profissional abre uma ficha `MAPA2`.
 - Impressão digital SHA-256 da chave pública (SPKI): `831940662e42accad53b7c422b44e5ae01d72ab1e54c2a3fa3684652eeb1bdc4`
-- Sem chamadas externas: jsPDF hospedado localmente, sem Google Fonts ou CDN, com CSP `default-src 'self'`.
+- Sem chamadas externas, exceto a API do próprio banco (Supabase, região São Paulo): jsPDF hospedado localmente, sem Google Fonts ou CDN, com CSP `default-src 'self'` e `connect-src` restrito ao domínio do projeto Supabase.
 - **Nunca** poste ficha de paciente em Issue, PR ou comentário — veja `SECURITY.md`.
+- O banco (Supabase, plano gratuito) guarda só o envelope cifrado, por até 30 dias, com expiração e limpeza periódica. A chave `anon` do Supabase é pública por desenho — ela só permite guardar uma ficha cifrada e buscar por código exato; ela não abre nenhuma ficha.
 
 ## Tecnologias
 
 - HTML + CSS + JavaScript puro (sem framework, sem build)
 - **WebCrypto API** — AES-GCM 256 + RSA-OAEP 2048, tudo no navegador
+- **Supabase** (Postgres + Auth, plano gratuito) — banco de fichas cifradas, login do profissional, bloqueio após 3 falhas e sessão única
 - **jsPDF 2.5.1** hospedado localmente (`vendor/`) para o laudo em PDF
 - Hospedagem estática: **Netlify** (principal) e **GitHub Pages** (reserva), com HTTPS
 

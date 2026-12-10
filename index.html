@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="data:," />
     <title>M.A.P.A. — Avaliação de Movimento e Postura</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'https://ztqtqidrialpajjbmhcz.supabase.co'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none';" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Avaliação postural e de movimento do Cyan Lopes — conte a história da sua dor, marque nas suas fotos de postura e envie a ficha criptografada. Sem cadastro." />
     <meta name="theme-color" content="#0E7C74" />
@@ -790,7 +790,7 @@
           </div>
           <details class="privacy-box" style="border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--surface-2); margin-bottom:12px;">
             <summary style="font-weight:700; cursor:pointer;">Como seus dados são tratados (LGPD) — toque para ler</summary>
-            <p style="font-size:.88rem; color:var(--ink-2); margin:10px 0 0;">Controlador: <strong>Cyan Lopes</strong> (personal trainer, @cyanlopes). Finalidade: <strong>somente</strong> a sua avaliação de movimento e postura e o contato sobre ela. Seus dados de saúde são sensíveis (LGPD, art. 11) e, por isso, a ficha é <strong>criptografada no seu celular antes de ser enviada</strong> — só o profissional, com a chave dele, consegue abrir. Nada fica salvo em servidor do M.A.P.A. A ficha enviada fica guardada pelo profissional para o seu acompanhamento; você pode pedir a exclusão a qualquer momento pelo WhatsApp dele. Envie a ficha <strong>só no privado do Cyan, nunca em grupo</strong>, e <strong>apague o arquivo .mapa e o PDF do celular depois que ele confirmar o recebimento</strong>. O PDF é só para você guardar/imprimir — não o envie pelo WhatsApp, pois ele não é cifrado.</p>
+            <p style="font-size:.88rem; color:var(--ink-2); margin:10px 0 0;">Controlador: <strong>Cyan Lopes</strong> (personal trainer, @cyanlopes). Finalidade: <strong>somente</strong> a sua avaliação de movimento e postura e o contato sobre ela. Seus dados de saúde são sensíveis (LGPD, art. 11) e, por isso, a ficha é <strong>criptografada no seu celular antes de ser guardada</strong> — ela fica armazenada cifrada por até 30 dias e só o profissional, com a chave dele, consegue abrir. Nada fica salvo em texto legível no banco, e nada é enviado automaticamente: a ficha só vai para o banco quando você conclui o envio. A ficha enviada fica guardada pelo profissional para o seu acompanhamento; você pode pedir a exclusão a qualquer momento pelo WhatsApp dele. Envie o código <strong>só no privado do Cyan, nunca em grupo</strong>, e <strong>apague o arquivo .mapa e o PDF do celular depois que ele confirmar o recebimento</strong>. O PDF é só para você guardar/imprimir — não o envie pelo WhatsApp, pois ele não é cifrado.</p>
           </details>
           <label class="consent">
             <input type="checkbox" id="consentBox" />
@@ -805,9 +805,9 @@
             <div class="protocol-box">
               <div class="p-label">CÓDIGO DE IDENTIFICAÇÃO DA SUA FICHA — 10 CARACTERES</div>
               <div class="protocol-code" id="protocolCode">——————————</div>
-              <p class="p-hint">Este código de 10 caracteres (letras, números e símbolos) serve apenas para o profissional <strong>conferir e identificar</strong> a sua ficha. <strong>Ele sozinho não abre a ficha</strong> — ele não contém suas respostas nem suas fotos. Para o profissional abrir sua avaliação, envie junto o <strong>arquivo .mapa cifrado</strong> ou o <strong>código completo cifrado</strong> aqui embaixo.</p>
+              <p class="p-hint" id="protocolHint">Guarde este código: <strong>é só com ele que o profissional abre a sua ficha</strong>. A ficha fica guardada cifrada por até 30 dias. O arquivo .mapa e o código completo aqui embaixo continuam valendo como reserva.</p>
             </div>
-            <p class="hint" style="margin-bottom:12px;">Envie a ficha ao profissional de uma destas formas (o arquivo ou o código cifrado — um dos dois é obrigatório). <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong></p>
+            <p class="hint" style="margin-bottom:12px;">Envie ao profissional <strong>só o código de 10 caracteres</strong> acima — é só com ele que a sua ficha abre no painel dele. <strong>Envie só no privado do Cyan, nunca em grupo. Depois que ele confirmar o recebimento, apague o arquivo .mapa e o PDF do seu celular.</strong></p>
             <div class="finish-actions" style="margin-top:0;">
               <button type="button" class="btn primary" id="dlFichaBtn">Baixar a ficha cifrada (.mapa) e anexar no WhatsApp</button>
               <button type="button" class="btn back" id="copyShareMsgBtn">Copiar mensagem completa para o WhatsApp</button>
@@ -829,7 +829,34 @@
       <div id="viewPro" style="display:none;">
         <div class="card" style="margin-top:22px;">
           <h2>Painel do profissional</h2>
-          <p class="hint"><strong>Você está na área do profissional.</strong> Importe a ficha que o paciente enviou (arquivo <strong>.mapa cifrado</strong> ou código colado) para visualizar o questionário e as fotos marcadas, rodar a análise automática e emitir o diagnóstico provável final. Nada é salvo em servidor: a ficha só existe aqui enquanto esta página estiver aberta.</p>
+          <p class="hint"><strong>Você está na área do profissional.</strong> Digite o <strong>código de 10 caracteres</strong> que o paciente enviou para buscar a ficha no banco — ou importe o arquivo <strong>.mapa cifrado</strong> ou o código completo colado, como reserva. A ficha fica guardada cifrada no banco por até 30 dias e só abre aqui, com a sua chave privada, enquanto esta página estiver aberta.</p>
+          <div id="proLogin" class="group" style="border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--surface-2);">
+            <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Login do profissional</span>
+            <p class="hint" style="margin:0 0 10px;">Acesso exclusivo do profissional. Não há cadastro público — a conta é única e a sessão também: se esta conta entrar em outro lugar, esta sessão é encerrada. Após 3 tentativas erradas, a conta fica bloqueada por 15 minutos.</p>
+            <div class="group grid c2">
+              <label class="f"><span>E-mail</span><input type="email" id="proLoginEmail" placeholder="seu e-mail" autocomplete="username" /></label>
+              <label class="f"><span>Senha</span><input type="password" id="proLoginSenha" placeholder="sua senha" autocomplete="current-password" /></label>
+            </div>
+            <div class="finish-actions" style="margin-top:0;">
+              <button type="button" class="btn primary" id="proLoginBtn">Entrar</button>
+              <button type="button" class="btn back" id="proEsqueciBtn">Esqueci a senha</button>
+            </div>
+            <div class="form-msg" id="proLoginMsg"></div>
+          </div>
+          <div id="proNovaSenhaWrap" class="group" style="display:none; border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--surface-2);">
+            <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Criar nova senha</span>
+            <p class="hint" style="margin:0 0 10px;">Você chegou aqui pelo link de redefinição enviado por e-mail. Crie a nova senha (mínimo 8 caracteres).</p>
+            <label class="f"><span>Nova senha</span><input type="password" id="proNovaSenha" placeholder="nova senha (mínimo 8 caracteres)" autocomplete="new-password" /></label>
+            <div class="finish-actions" style="margin-top:10px;">
+              <button type="button" class="btn primary" id="proSalvarSenhaBtn">Salvar nova senha</button>
+            </div>
+            <div class="form-msg" id="proNovaSenhaMsg"></div>
+          </div>
+          <div id="proPanel" style="display:none;">
+            <p class="hint" id="proSessaoInfo" style="display:none; margin:6px 0 0;"></p>
+            <div class="finish-actions" style="justify-content:flex-end; margin-top:6px;">
+              <button type="button" class="btn back" id="proLogoutBtn">Sair</button>
+            </div>
           <div class="group" style="border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--surface-2);">
             <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Chave privada do profissional — necessária para abrir fichas cifradas (MAPA2)</span>
             <p class="hint" style="margin:0 0 10px;">Carregue o arquivo <strong>chave-privada-mapa-cyan.pem</strong> (guardado fora do site, fora do repositório). A chave fica <strong>só nesta página aberta</strong> — nunca é enviada, salva ou compartilhada. Sem ela, nem você consegue abrir uma ficha cifrada. Impressão digital da chave pública: <code style="font-size:.72rem;">83194066…bdc4</code></p>
@@ -841,10 +868,10 @@
             <p class="hint" id="keyStatus" style="margin:6px 0 0;">Chave privada: <strong>não carregada</strong>.</p>
           </div>
           <div class="group">
-            <label class="f"><span>Cole o código completo da ficha ou a mensagem completa do paciente</span>
-              <textarea id="proCodeIn" style="min-height:90px; font-size:.78rem;" placeholder="Cole aqui o código longo cifrado que começa com MAPA2. — ou a mensagem inteira que o paciente colou no WhatsApp, que a ferramenta encontra o código dentro dela…"></textarea>
+            <label class="f"><span>Código da ficha (10 caracteres) — busca no banco</span>
+              <textarea id="proCodeIn" style="min-height:90px; font-size:.78rem;" placeholder="Digite os 10 caracteres que o paciente enviou (letras, números e símbolos) para buscar a ficha no banco — ou cole aqui o código longo cifrado (MAPA2.…) ou a mensagem inteira do paciente, como reserva…"></textarea>
             </label>
-            <p class="hint" style="margin-top:8px;"><strong>Atenção:</strong> o código de <strong>10 caracteres</strong> é só o identificador para conferência — ele não contém respostas nem fotos, por isso <strong>não abre a ficha sozinho</strong>. Para abrir, é preciso o <strong>código completo cifrado (MAPA2.…)</strong> ou o <strong>arquivo .mapa cifrado</strong>, e a sua chave privada carregada acima. Se o paciente só informou os 10 caracteres, peça a ele o arquivo ou o código completo.</p>
+            <p class="hint" style="margin-top:8px;"><strong>Como abre:</strong> com os <strong>10 caracteres</strong>, a ficha é buscada no banco e aberta com a sua chave privada carregada acima. Como reserva, o <strong>código completo cifrado (MAPA2.…)</strong> ou o <strong>arquivo .mapa cifrado</strong> também abrem a ficha. Se o paciente só informou os 10 caracteres e a busca não encontrar nada, peça a ele o arquivo ou o código completo.</p>
           </div>
           <div class="finish-actions">
             <button type="button" class="btn primary" id="proImportCodeBtn">Abrir ficha pelo código cifrado</button>
@@ -852,6 +879,7 @@
             <input type="file" id="proFileIn" accept=".mapa,.json,.txt" style="display:none;" />
           </div>
           <div class="form-msg" id="proMsg"></div>
+          </div><!-- /proPanel -->
         </div>
 
         <div id="proResult" style="display:none;">

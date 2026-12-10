@@ -645,6 +645,210 @@ function gerarPdfFicha(f, cb){
   } catch(e){ cb(false); }
 }
 
+/* ============ BANCO CENTRAL (Supabase — v4) ============ */
+/* A ficha continua CIFRADA no navegador do paciente (MAPA2). O que o banco
+   guarda é só o envelope cifrado — o servidor nunca vê respostas ou fotos.
+   Com o banco ativo, o paciente só precisa enviar o código de 10 caracteres:
+   o profissional digita o código no painel e a ficha abre. Sem preencher
+   SUPABASE_URL e SUPABASE_ANON_KEY, a v4 se comporta como a v3 (arquivo
+   .mapa / código completo). A chave anon é pública por desenho: ela só
+   permite guardar uma ficha cifrada e buscar por código exato — ela NÃO
+   abre nenhuma ficha. Nunca coloque a chave service_role aqui. */
+var SUPABASE_URL = "https://ztqtqidrialpajjbmhcz.supabase.co";
+var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0cXRxaWRyaWFscGFqamJtaGN6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4NTQ4NjIsImV4cCI6MjExMjQzMDg2Mn0.502roUGLxhn0Cxf1rDmhi6hnE4qi5OrsUl3UK14rNRc";
+var BANCO_ATIVO = SUPABASE_URL.indexOf("SEU-PROJETO") < 0 && SUPABASE_ANON_KEY.indexOf("SUA-CHAVE") < 0;
+function sbHeaders(extra){
+  var h = { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" };
+  if(extra) for(var k in extra) h[k] = extra[k];
+  return h;
+}
+function guardarFichaNoBanco(codigo, envelope){
+  if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
+  return fetch(SUPABASE_URL + "/rest/v1/fichas", {
+    method:"POST", headers: sbHeaders({ "Prefer": "return=minimal" }),
+    body: JSON.stringify({ codigo: codigo, envelope: envelope })
+  }).then(function(r){
+    if(r.ok) return { ok:true };
+    return r.text().then(function(){ return { ok:false, motivo:"http-" + r.status }; });
+  }).catch(function(){ return { ok:false, motivo:"rede" }; });
+}
+function buscarFichaNoBanco(codigo){
+  if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
+  if(!__sbAccessToken || !__sbSessao) return Promise.resolve({ ok:false, motivo:"nao-logado" });
+  return fetch(SUPABASE_URL + "/rest/v1/rpc/buscar_ficha", {
+    method:"POST", headers: sbHeadersAuth(),
+    body: JSON.stringify({ p_codigo: codigo, p_sessao: __sbSessao })
+  }).then(function(r){
+    if(r.status === 401) return { ok:false, motivo:"nao-logado" };
+    if(!r.ok) return { ok:false, motivo:"http-" + r.status };
+    return r.json().then(function(envelope){
+      if(!envelope) return { ok:false, motivo:"nao-encontrada" };
+      return { ok:true, envelope: envelope };
+    });
+  }).catch(function(){ return { ok:false, motivo:"rede" }; });
+}
+function verificarSessaoPro(){
+  if(!BANCO_ATIVO || !__sbSessao) return Promise.resolve(false);
+  return sbRpc("sessao_valida", { p_sessao: __sbSessao }, true).then(function(r){
+    return r.ok ? r.json() : false;
+  }).catch(function(){ return false; });
+}
+
+/* ============ LOGIN DO PROFISSIONAL (Supabase Auth — v4) ============ */
+/* Acesso exclusivo do profissional: não há cadastro público no site — a
+   conta é criada uma única vez no painel do Supabase. E-mail único é
+   garantido pelo Supabase Auth. Sessão única é garantida pelo banco: um
+   novo login invalida a sessão anterior, então a mesma conta não fica
+   aberta em dois lugares ao mesmo tempo. Após 3 tentativas erradas com o
+   mesmo e-mail, a conta fica bloqueada por 15 minutos. Token e sessão
+   ficam só em memória — fechar a página encerra o acesso. */
+var __sbAccessToken = null;
+var __sbSessao = null;
+var __proEmail = "";
+function sbHeadersAuth(){
+  var h = sbHeaders();
+  if(__sbAccessToken) h["Authorization"] = "Bearer " + __sbAccessToken;
+  return h;
+}
+function sbRpc(nome, corpo, comAuth){
+  return fetch(SUPABASE_URL + "/rest/v1/rpc/" + nome, {
+    method:"POST", headers: comAuth ? sbHeadersAuth() : sbHeaders(),
+    body: JSON.stringify(corpo || {})
+  });
+}
+function fmtHoraBloqueio(iso){
+  try { return new Date(iso).toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" }); }
+  catch(e){ return ""; }
+}
+function proLogin(email, senha){
+  email = (email || "").trim().toLowerCase();
+  if(!BANCO_ATIVO) return Promise.resolve({ ok:false, motivo:"banco-desativado" });
+  if(!email || !senha) return Promise.resolve({ ok:false, motivo:"vazio" });
+  return sbRpc("verificar_bloqueio_login", { p_email: email }).then(function(r){
+    return r.ok ? r.json() : null;
+  }).then(function(bloqueadoAte){
+    if(bloqueadoAte) return { ok:false, motivo:"bloqueado", ate: bloqueadoAte };
+    return fetch(SUPABASE_URL + "/auth/v1/token?grant_type=password", {
+      method:"POST",
+      headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, password: senha })
+    }).then(function(r){ return r.json().then(function(j){ return { status: r.status, body: j }; }); });
+  }).then(function(res){
+    if(!res || res.motivo === "bloqueado") return res;
+    if(res.status !== 200 || !res.body.access_token){
+      return sbRpc("registrar_falha_login", { p_email: email }).then(function(r){
+        return r.json().then(function(ate){
+          return { ok:false, motivo: ate ? "bloqueado" : "credenciais", ate: ate };
+        }).catch(function(){ return { ok:false, motivo:"credenciais" }; });
+      }).catch(function(){ return { ok:false, motivo:"credenciais" }; });
+    }
+    __sbAccessToken = res.body.access_token;
+    __proEmail = email;
+    return sbRpc("registrar_login_ok", { p_email: email }).then(function(){
+      return sbRpc("iniciar_sessao_profissional", {}, true);
+    }).then(function(r){ return r.json(); }).then(function(sessao){
+      __sbSessao = sessao;
+      return { ok:true };
+    }).catch(function(){ return { ok:false, motivo:"sessao" }; });
+  }).catch(function(){ return { ok:false, motivo:"rede" }; });
+}
+function proLogout(){
+  __sbAccessToken = null; __sbSessao = null; __proEmail = "";
+  mostrarLoginPro();
+}
+function proRecuperarSenha(email){
+  email = (email || "").trim().toLowerCase();
+  if(!BANCO_ATIVO || !email) return Promise.resolve({ ok:false });
+  return fetch(SUPABASE_URL + "/auth/v1/recover", {
+    method:"POST",
+    headers: { "apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email })
+  }).then(function(r){ return { ok: r.ok }; }).catch(function(){ return { ok:false }; });
+}
+function mostrarLoginPro(){
+  var l = $("proLogin"); if(l) l.style.display = "";
+  var p = $("proPanel"); if(p) p.style.display = "none";
+  var s = $("proSessaoInfo"); if(s) s.style.display = "none";
+}
+function mostrarPainelPro(){
+  var l = $("proLogin"); if(l) l.style.display = "none";
+  var p = $("proPanel"); if(p) p.style.display = "";
+  var s = $("proSessaoInfo"); if(s){ s.style.display = ""; s.textContent = "Logado como " + __proEmail + " — sessão única: se esta conta entrar em outro lugar, esta sessão é encerrada."; }
+}
+/* ---- Liga os botões da tela de login ---- */
+var __recoveryToken = null;
+(function(){
+  var btn = $("proLoginBtn");
+  if(btn) btn.addEventListener("click", function(){
+    var email = $("proLoginEmail") ? $("proLoginEmail").value : "";
+    var senha = $("proLoginSenha") ? $("proLoginSenha").value : "";
+    var msgEl = $("proLoginMsg");
+    function erro(t){ if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = t; } }
+    if(!email.trim() || !senha){ erro("Informe o e-mail e a senha do profissional."); return; }
+    if(msgEl){ msgEl.className = "form-msg"; msgEl.textContent = "Verificando…"; }
+    btn.disabled = true;
+    proLogin(email, senha).then(function(res){
+      btn.disabled = false;
+      if(res.ok){ mostrarPainelPro(); return; }
+      if(res.motivo === "bloqueado") erro("Conta bloqueada após 3 tentativas erradas. Tente de novo após " + fmtHoraBloqueio(res.ate) + " — ou use “Esqueci a senha”.");
+      else if(res.motivo === "credenciais") erro("E-mail ou senha incorretos. Confira e tente de novo.");
+      else if(res.motivo === "banco-desativado") erro("O banco do M.A.P.A. ainda não foi ativado.");
+      else erro("Não consegui falar com o servidor de login agora. Tente de novo em instantes.");
+    });
+  });
+  var esc = $("proEsqueciBtn");
+  if(esc) esc.addEventListener("click", function(){
+    var email = $("proLoginEmail") ? $("proLoginEmail").value : "";
+    var msgEl = $("proLoginMsg");
+    if(!email.trim()){ if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = "Digite o seu e-mail acima e toque em “Esqueci a senha” de novo."; } return; }
+    proRecuperarSenha(email).then(function(res){
+      if(msgEl){
+        msgEl.className = "form-msg " + (res.ok ? "ok" : "err");
+        msgEl.textContent = res.ok
+          ? "Link de redefinição enviado para " + email.trim() + ". Abra o e-mail e siga o link para criar uma nova senha."
+          : "Não consegui enviar o link agora. Confira o e-mail e tente de novo.";
+      }
+    });
+  });
+  var sair = $("proLogoutBtn");
+  if(sair) sair.addEventListener("click", function(){ proLogout(); });
+  var salvar = $("proSalvarSenhaBtn");
+  if(salvar) salvar.addEventListener("click", function(){
+    var nova = $("proNovaSenha") ? $("proNovaSenha").value : "";
+    var msgEl = $("proNovaSenhaMsg");
+    if(!__recoveryToken){ if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = "Link inválido ou expirado. Peça um novo em “Esqueci a senha”."; } return; }
+    if(!nova || nova.length < 8){ if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = "A nova senha precisa ter pelo menos 8 caracteres."; } return; }
+    fetch(SUPABASE_URL + "/auth/v1/user", {
+      method:"PUT",
+      headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + __recoveryToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ password: nova })
+    }).then(function(r){
+      if(msgEl){
+        msgEl.className = "form-msg " + (r.ok ? "ok" : "err");
+        msgEl.textContent = r.ok ? "Senha alterada. Agora entre com o e-mail e a nova senha." : "Não consegui alterar a senha. Peça um novo link em “Esqueci a senha”.";
+      }
+      if(r.ok){ __recoveryToken = null; var w = $("proNovaSenhaWrap"); if(w) w.style.display = "none"; mostrarLoginPro(); }
+    }).catch(function(){
+      if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = "Não consegui falar com o servidor agora. Tente de novo."; }
+    });
+  });
+  /* Link de redefinição de senha (chega por e-mail): abre a troca de senha. */
+  try {
+    var hash = (location.hash || "").replace(/^#/, "");
+    var params = {};
+    hash.split("&").forEach(function(par){
+      var kv = par.split("=");
+      if(kv[0]) params[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || "");
+    });
+    if(params.type === "recovery" && params.access_token){
+      __recoveryToken = params.access_token;
+      setMode(true);
+      var w = $("proNovaSenhaWrap"); if(w) w.style.display = "";
+      var l = $("proLogin"); if(l) l.style.display = "none";
+    }
+  } catch(e){ /* sem link de recuperação: segue o fluxo normal */ }
+})();
+
 /* ============ ENVIO (paciente) ============ */
 var fichaAtual = null;
 $("sendBtn").addEventListener("click", function(){
@@ -677,12 +881,26 @@ $("sendBtn").addEventListener("click", function(){
       return;
     }
     window.__codigoCifradoAtual = codigoCifradoAtual;
+    window.__fichaGuardadaNoBanco = false;
     $("protocolCode").textContent = fichaAtual.codigo || codigoAtual;
     $("fichaCode").value = codigoCifradoAtual;
     $("fichaOut").style.display = "";
-    msg.classList.add("ok");
-    msg.textContent = "Avaliação registrada e criptografada! O código de 10 caracteres acima é só a identificação da ficha — ele sozinho não abre sua avaliação. Envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código cifrado junto. Só o profissional, com a chave dele, consegue abrir.";
     $("fichaOut").scrollIntoView({ behavior:"smooth", block:"center" });
+    msg.classList.add("ok");
+    msg.textContent = "Avaliação registrada e criptografada! Guardando no banco seguro…";
+    guardarFichaNoBanco(fichaAtual.codigo || codigoAtual, codigoCifradoAtual).then(function(res){
+      var hint = $("protocolHint");
+      if(res.ok){
+        window.__fichaGuardadaNoBanco = true;
+        msg.textContent = "Avaliação registrada e guardada com segurança! Agora é só enviar o código de 10 caracteres acima no WhatsApp — o profissional digita o código no painel e a sua ficha abre. Não precisa mandar o código longo nem o arquivo.";
+        if(hint) hint.innerHTML = "Guarde este código: <strong>é só com ele que o profissional abre a sua ficha</strong>. A ficha fica guardada cifrada por até 30 dias. O arquivo .mapa e o código completo aqui embaixo continuam valendo como reserva, caso o banco esteja fora do ar.";
+      } else if(res.motivo === "banco-desativado"){
+        msg.textContent = "Avaliação registrada e criptografada! O código de 10 caracteres acima é só a identificação da ficha — ele sozinho não abre sua avaliação. Envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código cifrado junto. Só o profissional, com a chave dele, consegue abrir.";
+      } else {
+        msg.textContent = "Avaliação registrada e criptografada! Não consegui guardar a ficha no banco agora — envie ao profissional o arquivo .mapa anexado no WhatsApp ou a mensagem completa (botão acima), que já leva o código cifrado junto. Só o profissional, com a chave dele, consegue abrir.";
+        if(hint) hint.innerHTML = "Este código de 10 caracteres serve para o profissional <strong>conferir e identificar</strong> a sua ficha. Para o profissional abrir sua avaliação, envie junto o <strong>arquivo .mapa cifrado</strong> ou o <strong>código completo cifrado</strong> aqui embaixo.";
+      }
+    });
   }
   if(!keys.length) return finish();
   keys.forEach(function(k){
@@ -716,11 +934,19 @@ $("copyCodeBtn").addEventListener("click", function(){
 $("copyShareMsgBtn").addEventListener("click", function(){
   if(!fichaAtual) return;
   var btn = $("copyShareMsgBtn");
-  var textoMsg =
-    "Minha ficha M.A.P.A. está pronta.\n" +
-    "Código de identificação (10 caracteres, para conferência): " + (fichaAtual.codigo || codigoAtual) + "\n\n" +
-    "Código completo CIFRADO da ficha (só o profissional consegue abrir, com a chave dele):\n" +
-    (window.__codigoCifradoAtual || $("fichaCode").value);
+  var textoMsg;
+  if(window.__fichaGuardadaNoBanco){
+    textoMsg =
+      "Olá, Cyan! Minha ficha M.A.P.A. está pronta.\n" +
+      "Código da ficha (10 caracteres): " + (fichaAtual.codigo || codigoAtual) + "\n" +
+      "É só digitar esse código no painel do profissional para abrir a minha avaliação.";
+  } else {
+    textoMsg =
+      "Minha ficha M.A.P.A. está pronta.\n" +
+      "Código de identificação (10 caracteres, para conferência): " + (fichaAtual.codigo || codigoAtual) + "\n\n" +
+      "Código completo CIFRADO da ficha (só o profissional consegue abrir, com a chave dele):\n" +
+      (window.__codigoCifradoAtual || $("fichaCode").value);
+  }
   function okMsg(){ btn.textContent = "Mensagem copiada ✓ — agora cole no WhatsApp"; setTimeout(function(){ btn.textContent = "Copiar mensagem completa para o WhatsApp"; }, 3000); }
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(textoMsg).then(okMsg, function(){
@@ -858,7 +1084,33 @@ $("proImportCodeBtn").addEventListener("click", async function(){
     return;
   }
   if(ehSoCodigoCurto(bruto)){
-    proMsgShow("Você colou apenas o código de 10 caracteres (" + bruto.trim() + "). Ele é só o identificador da ficha, para conferência — não contém as respostas nem as fotos, por isso não abre a ficha sozinho. Peça ao paciente o arquivo .mapa ou o código completo cifrado (o código longo que começa com MAPA2.) e cole aqui.", false);
+    var curto = bruto.trim();
+    if(BANCO_ATIVO){
+      if(!proPrivateKey){
+        proMsgShow("Esta ficha está guardada cifrada no banco. Carregue primeiro a sua chave privada (.pem) no campo acima — sem ela, nem o profissional consegue abrir.", false);
+        return;
+      }
+      proMsgShow("Buscando a ficha de código " + curto + " no banco…", true);
+      buscarFichaNoBanco(curto).then(function(res){
+        if(!res.ok){
+          if(res.motivo === "nao-logado"){ proMsgShow("Entre com o e-mail e a senha do profissional para buscar a ficha no banco.", false); mostrarLoginPro(); }
+          else if(res.motivo === "nao-encontrada"){
+            verificarSessaoPro().then(function(valida){
+              if(!valida){ proMsgShow("Sua sessão foi encerrada — esta conta entrou em outro lugar. Entre de novo para continuar.", false); proLogout(); }
+              else proMsgShow("Não encontrei nenhuma ficha com o código " + curto + " no banco. Confira os 10 caracteres (letras, números e símbolos) ou peça ao paciente o arquivo .mapa ou o código completo.", false);
+            });
+          }
+          else proMsgShow("Não consegui falar com o banco agora. Tente de novo, ou peça ao paciente o arquivo .mapa ou o código completo cifrado.", false);
+          return;
+        }
+        decodeFicha(res.envelope).then(function(ficha){ carregarFicha(ficha); }).catch(function(e){
+          if(e && e.message === "chave-privada-ausente") proMsgShow("Esta ficha está criptografada (MAPA2). Carregue primeiro a sua chave privada (.pem) no campo acima — sem ela, nem o profissional consegue abrir.", false);
+          else proMsgShow("Encontrei a ficha no banco, mas não consegui abri-la. Confira a chave privada carregada.", false);
+        });
+      });
+      return;
+    }
+    proMsgShow("Você colou apenas o código de 10 caracteres (" + curto + "). Ele é só o identificador da ficha, para conferência — não contém as respostas nem as fotos, por isso não abre a ficha sozinho. Peça ao paciente o arquivo .mapa ou o código completo cifrado (o código longo que começa com MAPA2.) e cole aqui.", false);
     return;
   }
   if(extrairCodigoCompleto(bruto).indexOf("MAPA2.") === 0 && !proPrivateKey){
