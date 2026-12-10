@@ -147,8 +147,12 @@ async function decryptFichaCode(codeStr, codigo){
 
 
 /* ============ MAPA DE CALOR (desenho sobre as fotos) ============ */
+/* Desenha o mapa de calor sobre o canvas, POR CIMA do que já está nele.
+   NÃO limpa o canvas: quem redesenha o overlay (pré-visualização e painel)
+   limpa antes de chamar; quem compõe a foto (gravar marcações e laudo) precisa
+   que a foto continue embaixo. O clearRect que havia aqui apagava a foto em
+   photoComposite() e no laudo — era a causa da página preta no relatório. */
 function drawHeat(ctx, strokes, W, H){
-  ctx.clearRect(0,0,W,H);
   ctx.globalCompositeOperation = "lighter";
   strokes.forEach(function(st){
     var op = (st.opacity == null ? 1 : st.opacity);
@@ -1257,15 +1261,19 @@ function renderProPhotos(){
     if(f.imgFinal && f.imgFinal !== f.img) fontes.push({ src: f.imgFinal, gravada: true });
     if(!fontes.length) fontes.push({ src: "", gravada: false });
     var tentativa = 0;
-    function falhou(){
-      tentativa++;
-      if(tentativa < fontes.length){ carregar(); return; }
-      /* nenhuma fonte carregou: mostra aviso claro em vez de fundo preto com marcadores soltos */
+    function mostrarErroFoto(){
+      /* nenhuma fonte carregou ou a foto chegou sem conteúdo: mostra aviso
+         claro em vez de fundo preto com marcadores soltos */
       view.style.display = "none";
       var err = document.createElement("div");
       err.className = "photo-error";
-      err.textContent = "A imagem desta foto não pôde ser exibida (o código pode ter sido copiado incompleto). Os marcadores existem na ficha — peça ao paciente o arquivo .mapa, que traz as fotos completas.";
+      err.textContent = "A imagem desta foto não pôde ser exibida (a foto chegou sem conteúdo — provavelmente gravada antes da correção da foto preta). Os marcadores existem na ficha, mas a foto precisa ser refeita pelo paciente.";
       box.insertBefore(err, box.querySelector(".photo-caption"));
+    }
+    function falhou(){
+      tentativa++;
+      if(tentativa < fontes.length){ carregar(); return; }
+      mostrarErroFoto();
     }
     function carregar(){
       var atual = fontes[tentativa];
@@ -1275,7 +1283,13 @@ function renderProPhotos(){
         /* a imagem carregou — mas pode ser um JPEG todo preto (foto que saiu
            preta na gravação); confere o conteúdo antes de aceitar */
         imagemTemConteudo(img, function(tem){
-          if(!tem){ falhou(); return; }
+          if(!tem){
+            /* a foto carregou mas saiu preta: se era a original, a imagem
+               gravada foi feita a partir dela e também é preta — não tenta
+               a outra fonte, mostra o aviso direto */
+            if(!atual.gravada){ mostrarErroFoto(); return; }
+            falhou(); return;
+          }
           cap.innerHTML = (atual.gravada
             ? "Foto com as marcações já gravadas na imagem pelo paciente."
             : "Foto original com os marcadores desenhados por cima.") +
@@ -1709,15 +1723,21 @@ $("runAnalysisBtn").addEventListener("click", function(){
 });
 /* ============ RELATÓRIO DE DIAGNÓSTICO EM PDF (profissional, com fotos) ============ */
 /* Devolve a foto do paciente já com as marcações (alfinetes + mapa de calor) desenhadas.
-   Usa a imagem final gravada pelo paciente quando existe; senão, compõe a foto
-   original com os marcadores da ficha. cb(url, largura, altura) — url null se falhar. */
+   Ordem igual à do painel (v5.1): 1) foto ORIGINAL + marcadores desenhados por
+   cima (o desenho é vetorial e sempre funciona quando a foto existe); 2) só se
+   a original faltar ou não carregar, a imagem com as marcações gravadas.
+   Antes o laudo preferia a imagem gravada — e o teste de "tem conteúdo" era
+   enganado pelas manchas de calor: uma foto preta com calor tem pixels claros
+   e passava no teste, então o laudo embutia a foto preta. E quando a original
+   existe mas saiu preta, a gravada foi feita a partir dela e também é preta —
+   nesse caso não há foto a recuperar, e o laudo avisa em vez de embutir preto.
+   cb(url, largura, altura) — url null se falhar. */
 function proPhotoDataUrl(k, cb){
   var f = (proFicha.fotos || {})[k];
   if(!f) return cb(null, 0, 0);
-  /* compõe a partir da foto original + marcadores (o desenho é vetorial e sempre
-     funciona quando a foto existe); usa a imagem gravada só se ela tiver conteúdo */
+  /* compõe a partir da foto original + marcadores */
   function compor(){
-    if(!f.img) return cb(null, 0, 0);
+    if(!f.img) return tentarGravada();
     var img = new Image();
     img.onload = function(){
       try{
@@ -1730,25 +1750,32 @@ function proPhotoDataUrl(k, cb){
         cb(c.toDataURL("image/jpeg", 0.85), c.width, c.height);
       }catch(e){ cb(null, 0, 0); }
     };
-    img.onerror = function(){ cb(null, 0, 0); };
+    /* a original não carregou (arquivo incompleto): a gravada pode estar intacta */
+    img.onerror = function(){ tentarGravada(); };
     img.src = f.img;
   }
-  if(f.imgFinal){
+  function tentarGravada(){
+    if(!f.imgFinal) return cb(null, 0, 0);
     var im0 = new Image();
     im0.onload = function(){
       imagemTemConteudo(im0, function(tem){
         if(tem) cb(f.imgFinal, im0.naturalWidth, im0.naturalHeight);
-        else compor();
+        else cb(null, 0, 0);
       });
     };
-    im0.onerror = function(){ compor(); };
+    im0.onerror = function(){ cb(null, 0, 0); };
     im0.src = f.imgFinal;
-    return;
   }
   compor();
 }
-$("dlLaudoBtn").addEventListener("click", function(){
-  if(!proFicha) return;
+/* Gera o laudo (relatório de diagnóstico) e entrega conforme o modo:
+   "download" baixa o PDF; "share" compartilha o PDF no WhatsApp. */
+function executarLaudo(modo){
+  var msgEl = $("laudoMsg");
+  if(!proFicha){
+    if(msgEl){ msgEl.className = "form-msg err"; msgEl.textContent = "Abra uma ficha no painel antes de gerar o relatório."; }
+    return;
+  }
   var f = proFicha;
   var nome = f.paciente.nome || "Paciente";
   var dataFicha = new Date(f.enviadoEm).toLocaleString("pt-BR");
@@ -1811,7 +1838,7 @@ $("dlLaudoBtn").addEventListener("click", function(){
             doc.addImage(ph.url, "JPEG", (W - w)/2, y, w, h);
           } else {
             doc.setFont("helvetica","italic"); doc.setFontSize(10.5); doc.setTextColor(150,80,80);
-            doc.text("A imagem desta foto não pôde ser incluída (arquivo incompleto).", M, y);
+            doc.text("A imagem desta foto não pôde ser incluída (a foto chegou sem conteúdo).", M, y);
           }
         });
         /* Rodapé em todas as páginas */
@@ -1821,7 +1848,11 @@ $("dlLaudoBtn").addEventListener("click", function(){
           doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(120,120,120);
           doc.text("M.A.P.A. — Cyan Lopes · Relatório de diagnóstico · pág. " + p + " de " + n, M, 290);
         }
-        doc.save(nomeArq);
+        if(modo === "share"){
+          compartilharPdfWhatsApp(doc.output("blob"), nomeArq, nome);
+        } else {
+          doc.save(nomeArq);
+        }
         return;
       }catch(e){ /* cai para o HTML abaixo */ }
     }
@@ -1842,9 +1873,38 @@ $("dlLaudoBtn").addEventListener("click", function(){
       if(ph.url) html += "<img src='" + escHtml(ph.url) + "' style='max-width:100%; border:1px solid #ccc; border-radius:8px;'>";
     });
     html += "<hr><p style='font-size:12px; color:#666; white-space:pre-wrap;'>" + escHtml(rodapeTxt) + "</p></body>";
-    downloadBlob(new Blob([html], {type:"text/html"}), nomeArq.replace(".pdf",".html"));
+    if(modo === "share"){
+      downloadBlob(new Blob([html], {type:"text/html"}), nomeArq.replace(".pdf",".html"));
+      if(msgEl){ msgEl.className = "form-msg"; msgEl.textContent = "Não consegui gerar o PDF para compartilhar — baixei o relatório em HTML. Envie o arquivo pelo WhatsApp do paciente, só no privado dele."; }
+    } else {
+      downloadBlob(new Blob([html], {type:"text/html"}), nomeArq.replace(".pdf",".html"));
+    }
   });
-});
+}
+/* Compartilha o PDF do laudo direto no WhatsApp do paciente (abre a tela de
+   compartilhamento do celular com o arquivo anexado). Sem suporte a
+   compartilhamento de arquivos neste navegador, baixa o PDF e orienta a
+   anexar manualmente no WhatsApp. */
+function compartilharPdfWhatsApp(blob, nomeArq, nome){
+  var msgEl = $("laudoMsg");
+  function info(t){ if(msgEl){ msgEl.className = "form-msg"; msgEl.textContent = t; } }
+  var arquivo = new File([blob], nomeArq, {type:"application/pdf"});
+  if(navigator.canShare && navigator.canShare({files:[arquivo]})){
+    navigator.share({
+      files:[arquivo],
+      title:"Relatório de Diagnóstico — M.A.P.A.",
+      text:"Relatório de diagnóstico M.A.P.A. de " + nome + " — Cyan Lopes."
+    }).then(function(){
+      info("Relatório compartilhado. Lembre-se: envie só no privado do paciente, nunca em grupo.");
+    }).catch(function(){ /* usuário cancelou: não faz nada */ });
+    return;
+  }
+  downloadBlob(blob, nomeArq);
+  info("Este navegador não permite compartilhar o arquivo direto — o PDF foi baixado. Abra o WhatsApp do paciente e anexe o arquivo baixado. Envie só no privado dele, nunca em grupo.");
+}
+$("dlLaudoBtn").addEventListener("click", function(){ executarLaudo("download"); });
+var shareLaudoBtn = $("shareLaudoBtn");
+if(shareLaudoBtn) shareLaudoBtn.addEventListener("click", function(){ executarLaudo("share"); });
 
 /* ============ COMPARTILHAR O LINK (botão no topo) ============ */
 var shareBtn = $("shareLinkBtn");
