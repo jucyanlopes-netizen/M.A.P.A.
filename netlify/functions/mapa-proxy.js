@@ -35,6 +35,12 @@
  * - Limite de corpo: 5 MB (a ficha com 4 fotos fica abaixo de 1 MB).
  * - Timeout interno de 8s: se o Supabase não responder, devolve 504 e o
  *   navegador tenta de novo (o envio já tem retry próprio).
+ * - CORS: o espaço M.A.P.A. (hospedado fora do Netlify) chama este proxy
+ *   por outra origem — sem estes cabeçalhos o navegador bloqueia a
+ *   resposta (preflight OPTIONS). O proxy já é público e a lista de
+ *   caminhos é fechada; o CORS só libera a leitura da resposta por
+ *   qualquer origem, sem credenciais nem cookies. A proteção real continua
+ *   sendo a lista fechada + RLS/autenticação do Supabase.
  */
 "use strict";
 
@@ -60,6 +66,21 @@ var PERMITIDO = {
 
 var MAX_CORPO = 5 * 1024 * 1024;
 
+/* Cabeçalhos CORS (ver o comentário no topo): liberam a leitura da resposta
+   por qualquer origem, sem credenciais. O preflight OPTIONS os recebe
+   completos; as demais respostas recebem pelo menos o Allow-Origin. */
+var CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, Prefer",
+  "Access-Control-Max-Age": "86400"
+};
+function responder(status, extras, body){
+  var h = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" };
+  if (extras) Object.keys(extras).forEach(function(k){ h[k] = extras[k]; });
+  return { statusCode: status, headers: h, body: body };
+}
+
 exports.handler = async function(event) {
   var metodo = (event.httpMethod || "GET").toUpperCase();
   var caminhoCompleto = event.path || "";
@@ -77,18 +98,18 @@ exports.handler = async function(event) {
   }
 
   if (metodo === "OPTIONS") {
-    return { statusCode: 204, headers: { "Content-Type": "application/json" }, body: "" };
+    return { statusCode: 204, headers: Object.assign({}, CORS, { "Content-Type": "application/json" }), body: "" };
   }
 
   var chave = metodo + " " + alvo;
   if (!PERMITIDO[chave]) {
-    return { statusCode: 404, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "caminho nao permitido" }) };
+    return responder(404, null, JSON.stringify({ error: "caminho nao permitido" }));
   }
 
   var corpo = event.body || "";
   if (event.isBase64Encoded) corpo = Buffer.from(corpo, "base64").toString("utf8");
   if (corpo.length > MAX_CORPO) {
-    return { statusCode: 413, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "corpo grande demais" }) };
+    return responder(413, null, JSON.stringify({ error: "corpo grande demais" }));
   }
 
   var cabecalhos = {
@@ -118,16 +139,12 @@ exports.handler = async function(event) {
        para o navegador seguir. Nos demais casos, devolve o corpo. */
     var location = res.headers && res.headers.get ? res.headers.get("location") : null;
     if (res.status >= 300 && res.status < 400 && location) {
-      return { statusCode: res.status, headers: { "Location": location }, body: "" };
+      return responder(res.status, { "Location": location }, "");
     }
     var texto = await res.text();
-    return {
-      statusCode: res.status,
-      headers: { "Content-Type": "application/json" },
-      body: texto
-    };
+    return responder(res.status, null, texto);
   } catch (e) {
     clearTimeout(timer);
-    return { statusCode: 504, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "supabase sem resposta" }) };
+    return responder(504, null, JSON.stringify({ error: "supabase sem resposta" }));
   }
 };
