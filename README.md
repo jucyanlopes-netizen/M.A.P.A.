@@ -1,4 +1,4 @@
-# M.A.P.A. — Método de Avaliação Postural e do Movimento
+# M.A.P.A. — Modelo de Avaliação Postural Analítica
 
 **Ferramenta de avaliação postural e de movimento, criada por um personal trainer para seus pacientes — do questionário ao diagnóstico provável, com a ficha criptografada de ponta a ponta.**
 
@@ -18,8 +18,8 @@ O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, 
 ## O que o paciente faz
 
 1. **Conta sua história** — onde dói, há quanto tempo, o que piora e o que alivia, cirurgias, lesões e remédios.
-2. **Fotografa a própria postura** — frente, costas e lado, com guia de como fotografar.
-3. **Marca a dor direto nas fotos** — alfinete para o ponto exato da dor e pincel em mapa de calor para a área, com ajuste de tamanho e transparência.
+2. **Fotografa a própria postura** — frente, costas e lado, com guia de como fotografar. Quem não quer enviar foto marca direto no **modelo anatômico** (frente e costas) do quadro da ferramenta.
+3. **Marca a dor direto nas fotos ou no modelo** — alfinete para o ponto exato da dor e pincel em mapa de calor para a área, com tamanho e transparência ajustáveis na barra da própria imagem.
 4. **Responde sobre corpo, mente e rotina** — sono, estresse, medo de se movimentar e padrões posturais do dia a dia (trabalho sentado, telas, treino).
 5. **Envia a ficha criptografada** — a ficha sai do celular dele já cifrada e fica guardada cifrada no banco por até 30 dias. Ele só precisa mandar o **código de 10 caracteres** pelo WhatsApp: é só com ele que o profissional abre a ficha.
 

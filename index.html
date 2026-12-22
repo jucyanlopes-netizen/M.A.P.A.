@@ -9,7 +9,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="M.A.P.A." />
-    <title>M.A.P.A. — Avaliação de Movimento e Postura</title>
+    <title>M.A.P.A. — Modelo de Avaliação Postural Analítica</title>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://ztqtqidrialpajjbmhcz.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none';" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Avaliação postural e de movimento do Cyan Lopes — conte a história da sua dor, marque nas suas fotos de postura e envie a ficha criptografada. Sem cadastro." />
@@ -18,14 +18,14 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="M.A.P.A. — Cyan Lopes" />
-    <meta property="og:title" content="M.A.P.A. — Avaliação de Movimento e Postura" />
+    <meta property="og:title" content="M.A.P.A. — Modelo de Avaliação Postural Analítica" />
     <meta property="og:description" content="Conte a história da sua dor, marque nas suas fotos de postura e envie a ficha criptografada. Sem cadastro, direto no celular." />
     <meta property="og:url" content="https://mapa-cyan.netlify.app/" />
     <meta property="og:image" content="https://mapa-cyan.netlify.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="M.A.P.A. — Avaliação de Movimento e Postura" />
+    <meta name="twitter:title" content="M.A.P.A. — Modelo de Avaliação Postural Analítica" />
     <meta name="twitter:description" content="Avaliação postural e de movimento — responda em casa, sem cadastro." />
     <meta name="twitter:image" content="https://mapa-cyan.netlify.app/og-image.png" />
     <script defer src="vendor/jspdf.umd.min.js"></script>
@@ -233,20 +233,45 @@
       .photo-view canvas{ position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
       body.marcando{ overflow:hidden; overscroll-behavior:none; }
       /* barra de ferramentas na parte inferior de cada foto — translúcida para
-         não esconder a foto, com os 3 elementos pertinho do dedo */
+         não esconder a foto, com os elementos pertinho do dedo. O botão
+         Ajustes abre tamanho/transparência do pincel dentro da própria barra,
+         sem o aluno sair da imagem para procurar os controles. */
       .photo-tools{
         position:absolute; left:8px; right:8px; bottom:8px; z-index:7;
-        display:flex; gap:6px; justify-content:center;
-        background:rgba(255,255,255,.72);
+        display:flex; flex-direction:column; gap:6px;
+        background:rgba(255,255,255,.78);
         -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
-        border:1px solid rgba(20,51,47,.14); border-radius:999px; padding:6px;
+        border:1px solid rgba(20,51,47,.14); border-radius:22px; padding:6px;
       }
+      .tools-row{ display:flex; gap:6px; justify-content:center; width:100%; }
+      /* botões em coluna (ícone sobre o rótulo), como barra de abas do celular:
+         4 ferramentas cabem na largura da imagem sem invadir as margens */
       .photo-tools .tool-btn{
-        flex:1 1 0; justify-content:center;
-        min-height:40px; padding:7px 8px; font-size:.85rem;
-        background:rgba(255,255,255,.85); border-radius:999px;
+        flex:1 1 0; min-width:0; justify-content:center;
+        flex-direction:column; gap:2px;
+        min-height:48px; padding:6px 2px; font-size:.7rem; line-height:1.15;
+        background:rgba(255,255,255,.85); border-radius:14px;
       }
+      .photo-tools .tool-btn svg{ width:18px; height:18px; }
       .photo-tools .tool-btn.on{ background:var(--teal); border-color:var(--teal); color:#fff; }
+      .tools-adjust{ display:none; padding:8px 10px 2px; width:100%; box-sizing:border-box; }
+      .tools-adjust.open{ display:block; }
+      .tools-adjust label{
+        display:flex; align-items:center; gap:8px; width:100%;
+        font-size:.82rem; font-weight:700; color:var(--ink-2); margin-bottom:8px;
+      }
+      .tools-adjust label span.adj-nome{ flex:0 0 92px; min-width:0; }
+      .tools-adjust input[type="range"]{ flex:1 1 auto; min-width:0; accent-color:var(--pain); }
+      .tools-adjust input.brush-opacity-input{ accent-color:var(--teal); }
+      .tools-adjust .adj-val{ flex:0 0 38px; text-align:right; }
+      /* escolha da etapa 3: fotos do aluno ou modelo anatômico */
+      .mode-choice{ display:flex; gap:8px; margin:14px 0 6px; flex-wrap:wrap; }
+      .mode-btn{
+        flex:1 1 160px; min-height:48px; padding:10px 12px; border-radius:12px;
+        border:1.5px solid var(--line); background:#fff; color:var(--ink-2);
+        font:700 .92rem "Archivo",sans-serif; cursor:pointer;
+      }
+      .mode-btn.on{ background:var(--teal); border-color:var(--teal); color:#fff; }
       .photo-actions{ display:none; gap:8px; padding:12px 14px 14px; flex-wrap:wrap; }
       .photo-actions.show{ display:flex; }
       .photo-actions button{
@@ -368,7 +393,7 @@
           </div>
           <div>
             <h1>M.A.P.A.</h1>
-            <div class="sub">Método de Avaliação Postural e do Movimento — Cyan Lopes</div>
+            <div class="sub">Modelo de Avaliação Postural Analítica — Cyan Lopes</div>
           </div>
         </div>
         <p class="lead">Antes da sua avaliação, conte a história da sua dor e marque nas suas fotos de postura onde ela aparece. Quanto mais completo o preenchimento, mais precisa será a análise do seu caso.</p>
@@ -546,11 +571,15 @@
         </div>
       </section>
 
-      <!-- ETAPA 3 : FOTOS -->
+      <!-- ETAPA 3 : FOTOS OU MODELO ANATÔMICO -->
       <section class="step" data-step="3">
         <div class="card">
-          <h2>Suas fotos de postura</h2>
-          <p class="hint">Peça para alguém fotografar você de corpo inteiro, em pé, relaxado, com roupa justa ou de treino, sobre um fundo limpo. Assim que a foto entra, as ferramentas passam a funcionar <strong>direto sobre a sua foto</strong>: toque com o <strong>alfinete</strong> para marcar o ponto da dor, desenhe com o <strong>pincel de calor</strong> onde ela se espalha e apague com a <strong>borracha</strong>. As três ferramentas ficam na <strong>barra transparente na parte inferior de cada foto</strong>, pertinho do dedo — e enquanto você marca, a tela fica travada para o arraste não rolar a página. Você pode <strong>arrastar um alfinete já colocado</strong> para ajustar a posição dele na foto. Ao terminar cada foto, toque em <strong>Salvar marcações</strong> — a ferramenta grava os desenhos na própria imagem, e ela segue registrada assim para as próximas etapas.</p>
+          <h2>Marque onde dói: fotos ou modelo</h2>
+          <p class="hint">Você escolhe como marcar: <strong>enviar suas fotos de postura</strong> (recomendado para a análise) ou <strong>marcar direto no modelo anatômico</strong>, sem foto. Nos dois casos as ferramentas são as mesmas: <strong>alfinete</strong> para o ponto exato da dor, <strong>pincel de calor</strong> para onde ela se espalha e <strong>borracha</strong> para apagar. Elas ficam na <strong>barra na parte inferior de cada imagem</strong>, pertinho do dedo — e o botão <strong>Ajustes</strong> dessa barra abre o <strong>tamanho e a transparência do pincel ali mesmo</strong>, sem sair da imagem. Enquanto você marca, a tela fica travada para o arraste não rolar a página, e dá para <strong>arrastar um alfinete já colocado</strong> para ajustar a posição. Ao terminar cada imagem, toque em <strong>Salvar marcações</strong>.</p>
+          <div class="mode-choice" role="group" aria-label="Como você quer marcar a dor">
+            <button type="button" class="mode-btn on" id="modeFoto">Enviar minhas fotos</button>
+            <button type="button" class="mode-btn" id="modeModelo">Marcar no modelo anatômico</button>
+          </div>
           <div class="group map-tools">
             <button type="button" class="tool-btn on" data-ptool="pin">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5c0 3.9 5 15 5 15s5-11.1 5-15a5 5 0 0 0-5-5zm0 7.2A2.2 2.2 0 1 1 12 4.8a2.2 2.2 0 0 1 0 4.4z"/></svg>
@@ -565,20 +594,21 @@
               Borracha
             </button>
             <label class="brush-size">Tamanho do pincel
-              <input type="range" id="photoBrushSize" min="14" max="64" value="34" />
+              <input type="range" id="photoBrushSize" class="brush-size-input" min="14" max="64" value="34" />
             </label>
             <label class="brush-size brush-opacity">Transparência do pincel
-              <input type="range" id="photoBrushOpacity" min="10" max="100" value="80" />
-              <span id="photoBrushOpacityVal">80%</span>
+              <input type="range" id="photoBrushOpacity" class="brush-opacity-input" min="10" max="100" value="80" />
+              <span id="photoBrushOpacityVal" class="brush-opacity-val">80%</span>
             </label>
             <div class="brush-preview" aria-live="polite">
               <div class="brush-preview-stage"><div id="brushPreviewCircle" style="width:34px; height:34px;"></div></div>
               <span>Prévia do pincel:<br />o círculo mostra o tamanho<br />e a transparência atuais</span>
             </div>
           </div>
-          <p class="hint" style="margin-top:10px;">Ao usar o <strong>pincel</strong> ou a <strong>borracha</strong> sobre a foto, um <strong>círculo acompanha o seu dedo ou o mouse</strong> mostrando o tamanho exato da área que será pintada ou apagada. Ajuste o tamanho e a transparência nos controles acima e confira o círculo na prévia antes de desenhar.</p>
+          <p class="hint" style="margin-top:10px;">Ao usar o <strong>pincel</strong> ou a <strong>borracha</strong> sobre a imagem, um <strong>círculo acompanha o seu dedo ou o mouse</strong> mostrando o tamanho exato da área que será pintada ou apagada. Para ajustar tamanho e transparência sem sair da imagem, toque em <strong>Ajustes</strong> na barra inferior dela — os controles daqui de cima e os da barra andam juntos.</p>
           <div class="photo-grid" id="photoGrid"></div>
-          <div class="photo-tip"><strong>Como fotografar:</strong> celular na altura da cintura, a cerca de 3 metros, pés na largura dos ombros, braços soltos ao lado do corpo. Na foto lateral, fique de lado, olhando para frente. Não tente “corrigir” a postura — o objetivo é registrar como você fica naturalmente.</div>
+          <div class="photo-grid" id="modelGrid" style="display:none;"></div>
+          <div class="photo-tip" id="photoTip"><strong>Como fotografar:</strong> peça para alguém fotografar você de corpo inteiro, em pé, relaxado, com roupa justa ou de treino, sobre um fundo limpo. Celular na altura da cintura, a cerca de 3 metros, pés na largura dos ombros, braços soltos ao lado do corpo. Na foto lateral, fique de lado, olhando para frente. Não tente “corrigir” a postura — o objetivo é registrar como você fica naturalmente.</div>
         </div>
         <div class="step-nav">
           <button type="button" class="btn back" data-back>← Voltar</button>
@@ -953,7 +983,7 @@
       </div><!-- /viewPro -->
 
       <footer class="foot">
-        <strong>M.A.P.A.</strong> · Método de Avaliação Postural e do Movimento · Cyan Lopes — Diagnóstico de Movimento e Biomecânica aplicada à performance sem dor · Sousa – PB
+        <strong>M.A.P.A.</strong> · Modelo de Avaliação Postural Analítica · Cyan Lopes — Diagnóstico de Movimento e Biomecânica aplicada à performance sem dor · Sousa – PB
       </footer>
     </div>
 

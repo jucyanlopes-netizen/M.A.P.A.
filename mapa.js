@@ -19,7 +19,7 @@ $("modePatient").addEventListener("click", function(){ setMode(false); });
 $("modePro").addEventListener("click", function(){ setMode(true); });
 
 /* ============ STEPS ============ */
-var STEP_NAMES = ["Seus dados","História da dor","Suas fotos","Corpo e mente","Postura diária","Revisão e envio"];
+var STEP_NAMES = ["Seus dados","História da dor","Fotos / modelo","Corpo e mente","Postura diária","Revisão e envio"];
 var currentStep = 1, totalSteps = 6;
 var dotsWrap = $("stepsDots");
 STEP_NAMES.forEach(function(name, i){
@@ -223,6 +223,13 @@ var PHOTO_SLOTS = [
   { key:"latDir",  label:"Foto lateral — lado direito", sub:"perfil direito" },
   { key:"latEsq",  label:"Foto lateral — lado esquerdo", sub:"perfil esquerdo" }
 ];
+/* Quadro anatômico: alternativa para quem não quer (ou não pode) enviar
+   fotos. As marcações vão para a ficha nos mesmos lugares de frente/costas,
+   com origem "modelo", para o painel e o laudo mostrarem de onde vieram. */
+var MODEL_SLOTS = [
+  { key:"modeloFrente", label:"Modelo anatômico — frente", sub:"marque onde dói", img:"modelo-frente.jpg", destino:"frente" },
+  { key:"modeloCostas", label:"Modelo anatômico — costas", sub:"marque onde dói", img:"modelo-costas.jpg", destino:"costas" }
+];
 /* Rótulos das fotos em dois formatos: curto ("Frente") e longo ("Foto de frente").
    Uma única fonte — antes o mesmo mapa era escrito 4 vezes no arquivo. */
 var PHOTO_LABELS = {
@@ -235,31 +242,52 @@ function rotuloFoto(k, longo){
   var l = PHOTO_LABELS[k];
   return l ? (longo ? l.longo : l.curto) : k;
 }
+/* Título completo de uma imagem da ficha, já dizendo se veio do modelo
+   anatômico (aluno optou por não enviar foto) ou de foto do paciente. */
+function tituloFoto(k, f){
+  if(f && f.origem === "modelo") return "Modelo anatômico — " + rotuloFoto(k).toLowerCase();
+  return "Foto — " + rotuloFoto(k).toLowerCase();
+}
 var photos = {}; /* key -> {img: dataURL, strokes:[], pins:[{x,y}]} relative coords */
-var photoGrid = $("photoGrid");
-PHOTO_SLOTS.forEach(function(slot){
+/* Barra inferior de cada imagem: ferramentas + Ajustes (tamanho/transparência
+   do pincel abrindo dentro da própria barra, sem sair da imagem). Os
+   controles da barra e os do topo da etapa andam sincronizados. */
+function barraFerramentas(key){
+  return '<div class="photo-tools">' +
+    '<div class="tools-adjust" id="adj_'+key+'">' +
+      '<label><span class="adj-nome">Tamanho</span><input type="range" class="brush-size-input" min="14" max="64" value="34" /></label>' +
+      '<label><span class="adj-nome">Transparência</span><input type="range" class="brush-opacity-input" min="10" max="100" value="80" /><span class="adj-val brush-opacity-val">80%</span></label>' +
+    '</div>' +
+    '<div class="tools-row">' +
+      '<button type="button" class="tool-btn on" data-ptool="pin"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5c0 3.9 5 15 5 15s5-11.1 5-15a5 5 0 0 0-5-5zm0 7.2A2.2 2.2 0 1 1 12 4.8a2.2 2.2 0 0 1 0 4.4z"/></svg>Alfinete</button>' +
+      '<button type="button" class="tool-btn" data-ptool="brush"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 2.3a1 1 0 0 0-1.4 0l-2 2 4.4 4.4 2-2a1 1 0 0 0 0-1.4l-3-3zM14.9 6.7 4.6 17a4.6 4.6 0 0 0-1.3 3.2L2 22l1.8-1.3A4.6 4.6 0 0 0 7 19.4L17.3 9.1l-2.4-2.4z"/></svg>Pincel</button>' +
+      '<button type="button" class="tool-btn" data-ptool="eraser"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M15.1 3.9 5 14a2.4 2.4 0 0 0 0 3.4l2.6 2.6H21a1 1 0 0 0 0-2h-9.6l7.1-7.1a2.4 2.4 0 0 0 0-3.4l-3.4-3.6a1 1 0 0 0-1 0z"/></svg>Borracha</button>' +
+      '<button type="button" class="tool-btn" data-adjust-toggle="'+key+'"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="2.2" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="2.2" fill="currentColor" stroke="none"/></svg>Ajustes</button>' +
+    '</div>' +
+  '</div>';
+}
+function criarSlot(slot, container, isModel){
   var wrap = document.createElement("div");
   wrap.className = "photo-slot";
   wrap.innerHTML =
     '<header><strong>'+slot.label+'</strong><span>'+slot.sub+'</span></header>' +
+    (isModel ? '' :
     '<label class="photo-drop" id="drop_'+slot.key+'">' +
       '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>' +
       'Toque para enviar a foto<small>câmera ou galeria do celular</small>' +
       '<input type="file" accept="image/*" id="file_'+slot.key+'" style="display:none;" />' +
-    '</label>' +
-    '<div class="photo-view" id="view_'+slot.key+'" style="display:none;"><img id="img_'+slot.key+'" alt="'+slot.label+'" /><canvas id="cv_'+slot.key+'" width="800" height="1000"></canvas>' +
-    '<div class="photo-tools">' +
-      '<button type="button" class="tool-btn on" data-ptool="pin"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5c0 3.9 5 15 5 15s5-11.1 5-15a5 5 0 0 0-5-5zm0 7.2A2.2 2.2 0 1 1 12 4.8a2.2 2.2 0 0 1 0 4.4z"/></svg>Alfinete</button>' +
-      '<button type="button" class="tool-btn" data-ptool="brush"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 2.3a1 1 0 0 0-1.4 0l-2 2 4.4 4.4 2-2a1 1 0 0 0 0-1.4l-3-3zM14.9 6.7 4.6 17a4.6 4.6 0 0 0-1.3 3.2L2 22l1.8-1.3A4.6 4.6 0 0 0 7 19.4L17.3 9.1l-2.4-2.4z"/></svg>Pincel</button>' +
-      '<button type="button" class="tool-btn" data-ptool="eraser"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M15.1 3.9 5 14a2.4 2.4 0 0 0 0 3.4l2.6 2.6H21a1 1 0 0 0 0-2h-9.6l7.1-7.1a2.4 2.4 0 0 0 0-3.4l-3.4-3.6a1 1 0 0 0-1 0z"/></svg>Borracha</button>' +
-    '</div></div>' +
+    '</label>') +
+    '<div class="photo-view" id="view_'+slot.key+'"'+(isModel ? '' : ' style="display:none;"')+'><img id="img_'+slot.key+'" alt="'+slot.label+'" /><canvas id="cv_'+slot.key+'" width="800" height="1000"></canvas>' +
+    barraFerramentas(slot.key) +
+    '</div>' +
     '<div class="photo-actions" id="act_'+slot.key+'">' +
       '<button type="button" class="save" data-photo-save="'+slot.key+'">Salvar marcações</button>' +
       '<button type="button" data-photo-clear="'+slot.key+'">Limpar marcações</button>' +
-      '<button type="button" data-photo-remove="'+slot.key+'">Trocar foto</button>' +
+      (isModel ? '' : '<button type="button" data-photo-remove="'+slot.key+'">Trocar foto</button>') +
     '</div>' +
     '<div class="photo-status" id="status_'+slot.key+'"></div>';
-  photoGrid.appendChild(wrap);
+  container.appendChild(wrap);
+  if(isModel) return;
   $("file_"+slot.key).addEventListener("change", function(){
     var f = this.files && this.files[0];
     if(!f) return;
@@ -286,7 +314,11 @@ PHOTO_SLOTS.forEach(function(slot){
     };
     reader.readAsDataURL(f);
   });
-});
+}
+var photoGrid = $("photoGrid");
+PHOTO_SLOTS.forEach(function(slot){ criarSlot(slot, photoGrid, false); });
+var modelGrid = $("modelGrid");
+MODEL_SLOTS.forEach(function(slot){ criarSlot(slot, modelGrid, true); });
 function downscale(dataUrl, maxW, cb){
   var img = new Image();
   img.onload = function(){
@@ -305,7 +337,8 @@ function downscale(dataUrl, maxW, cb){
 }
 function showPhoto(key){
   var p = photos[key];
-  $("drop_"+key).style.display = "none";
+  var drop = $("drop_"+key);
+  if(drop) drop.style.display = "none";
   var view = $("view_"+key), img = $("img_"+key), cv = $("cv_"+key);
   view.style.display = "";
   img.src = p.img;
@@ -325,25 +358,48 @@ function drawPhotoCanvas(key){
     desenharAlfinete(ctx, pin.x * cv.width, pin.y * cv.height, cv.width * 0.022 + 6, i+1);
   });
 }
-/* Ferramentas integradas às fotos */
-var photoState = { tool: "pin" };
+/* Ferramentas integradas às imagens (fotos e modelo anatômico).
+   Tamanho/transparência moram no estado e todos os controles — os do topo
+   da etapa e os de dentro da barra de cada imagem — andam sincronizados. */
+var photoState = { tool: "pin", size: 34, opacity: 80 };
 function updateBrushPreview(){
-  var size = +$("photoBrushSize").value;
-  var op = +$("photoBrushOpacity").value;
-  $("photoBrushOpacityVal").textContent = op + "%";
+  var size = photoState.size;
+  var op = photoState.opacity;
   var c = $("brushPreviewCircle");
   c.style.width = size + "px"; c.style.height = size + "px";
   c.style.background = "rgba(217,72,31," + (0.45 * op/100) + ")";
   c.style.borderColor = "rgba(217,72,31," + Math.max(0.25, op/100) + ")";
 }
-$("photoBrushSize").addEventListener("input", updateBrushPreview);
-$("photoBrushOpacity").addEventListener("input", updateBrushPreview);
-updateBrushPreview();
+function sincronizarAjustes(){
+  document.querySelectorAll(".brush-size-input").forEach(function(el){ el.value = photoState.size; });
+  document.querySelectorAll(".brush-opacity-input").forEach(function(el){ el.value = photoState.opacity; });
+  document.querySelectorAll(".brush-opacity-val").forEach(function(el){ el.textContent = photoState.opacity + "%"; });
+  updateBrushPreview();
+}
+document.addEventListener("input", function(e){
+  if(e.target.classList && e.target.classList.contains("brush-size-input")){
+    photoState.size = +e.target.value; sincronizarAjustes();
+  } else if(e.target.classList && e.target.classList.contains("brush-opacity-input")){
+    photoState.opacity = +e.target.value; sincronizarAjustes();
+  }
+});
+sincronizarAjustes();
 $$(".tool-btn[data-ptool]").forEach(function(b){
   b.addEventListener("click", function(){
     photoState.tool = b.dataset.ptool;
-    $$(".tool-btn[data-ptool]").forEach(function(x){ x.classList.toggle("on", x === b); });
+    /* o destaque acompanha a ferramenta em todas as barras, não só na clicada */
+    $$(".tool-btn[data-ptool]").forEach(function(x){ x.classList.toggle("on", x.dataset.ptool === photoState.tool); });
   });
+});
+/* Botão Ajustes da barra: abre/fecha tamanho e transparência dentro da
+   própria barra da imagem que o aluno está marcando. */
+document.addEventListener("click", function(e){
+  var tog = e.target.closest("[data-adjust-toggle]");
+  if(!tog) return;
+  var painel = $("adj_"+tog.dataset.adjustToggle);
+  if(!painel) return;
+  var aberto = painel.classList.toggle("open");
+  tog.classList.toggle("on", aberto);
 });
 function updatePhotoStatus(key){
   var p = photos[key], el = $("status_"+key);
@@ -352,12 +408,12 @@ function updatePhotoStatus(key){
   el.classList.add("show");
   if(p.saved){
     el.classList.add("saved");
-    el.textContent = "✓ Marcações salvas e registradas nesta foto.";
+    el.textContent = "✓ Marcações salvas e registradas nesta imagem.";
   } else {
     el.classList.remove("saved");
     el.textContent = (p.pins.length || p.strokes.length)
       ? "Marcações ainda não salvas — toque em “Salvar marcações” para gravar os desenhos na imagem."
-      : "Marque os pontos da dor sobre a foto e depois toque em “Salvar marcações”.";
+      : "Marque os pontos da dor sobre a imagem e depois toque em “Salvar marcações”.";
   }
 }
 function touchPhoto(key){
@@ -370,7 +426,7 @@ function touchPhoto(key){
 function travarRolagem(){ document.body.classList.add("marcando"); }
 function destravarRolagem(){ document.body.classList.remove("marcando"); }
 window.addEventListener("blur", destravarRolagem);
-PHOTO_SLOTS.forEach(function(slot){
+PHOTO_SLOTS.concat(MODEL_SLOTS).forEach(function(slot){
   setTimeout(function(){
     var cv = $("cv_"+slot.key);
     var viewEl = $("view_"+slot.key);
@@ -379,10 +435,14 @@ PHOTO_SLOTS.forEach(function(slot){
     viewEl.appendChild(cursor);
     function showCursor(pt){
       if(photoState.tool === "pin"){ cursor.style.display = "none"; return; }
-      var d = +$("photoBrushSize").value * 2;
+      var largura = viewEl.clientWidth || 340;
+      /* diâmetro real da área pintada/apagada na tela: o pincel pinta
+         size*0,0128 da largura da imagem e a borracha apaga 12% da largura.
+         Antes o círculo era bem menor que a área pintada e enganava o aluno. */
+      var d = photoState.tool === "brush" ? photoState.size * 0.0128 * largura : 0.12 * largura;
       cursor.style.width = d + "px"; cursor.style.height = d + "px";
       cursor.style.left = (pt.x * 100) + "%"; cursor.style.top = (pt.y * 100) + "%";
-      var op = photoState.tool === "brush" ? (+$("photoBrushOpacity").value)/100 : 0.6;
+      var op = photoState.tool === "brush" ? photoState.opacity/100 : 0.6;
       cursor.style.background = "rgba(217,72,31," + (0.30 * op) + ")";
       cursor.style.borderColor = "rgba(217,72,31," + Math.max(0.3, op) + ")";
       cursor.style.display = "block";
@@ -407,7 +467,7 @@ PHOTO_SLOTS.forEach(function(slot){
         if(dragPin){ cv.setPointerCapture(e.pointerId); }
         else { p.pins.push(pt); touchPhoto(slot.key); }
       } else if(photoState.tool === "brush"){
-        drawingP = true; stroke = { size: +$("photoBrushSize").value * 1.6, opacity: (+$("photoBrushOpacity").value)/100, pts:[pt] };
+        drawingP = true; stroke = { size: photoState.size * 1.6, opacity: photoState.opacity/100, pts:[pt] };
         p.strokes.push(stroke);
         cv.setPointerCapture(e.pointerId);
         touchPhoto(slot.key);
@@ -471,6 +531,71 @@ document.addEventListener("click", function(e){
     updatePhotoStatus(key);
   }
 });
+
+/* ============ MODO DA ETAPA 3: FOTOS OU MODELO ANATÔMICO ============ */
+var modoMarcacao = "foto";
+var modeloImagens = {}; /* key -> dataURL do modelo já carregado (cache) */
+function resetSlotFoto(key){
+  delete photos[key];
+  $("view_"+key).style.display = "none";
+  $("act_"+key).classList.remove("show");
+  var drop = $("drop_"+key);
+  if(drop) drop.style.display = "";
+  var file = $("file_"+key);
+  if(file) file.value = "";
+  updatePhotoStatus(key);
+}
+function carregarModelo(){
+  MODEL_SLOTS.forEach(function(slot){
+    function pronta(dataUrl){
+      modeloImagens[slot.key] = dataUrl;
+      photos[slot.key] = { img: dataUrl, strokes: [], pins: [], saved: false, savedImg: null, modelo: true };
+      showPhoto(slot.key);
+    }
+    if(modeloImagens[slot.key]){ pronta(modeloImagens[slot.key]); return; }
+    var img = new Image();
+    img.onload = function(){
+      /* vira data URL para a ficha ser autossuficiente, igual a uma foto:
+         o painel e o laudo abrem a imagem sem depender deste site */
+      var c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext("2d").drawImage(img, 0, 0);
+      pronta(c.toDataURL("image/jpeg", 0.88));
+    };
+    img.onerror = function(){
+      var st = $("status_"+slot.key);
+      st.className = "photo-status show";
+      st.textContent = "Não foi possível carregar o modelo anatômico nesta cópia da ferramenta. Envie suas fotos ou abra o link principal do M.A.P.A.";
+    };
+    img.src = slot.img;
+  });
+}
+function ativarModo(modo){
+  if(modo === modoMarcacao) return;
+  var temFoto = PHOTO_SLOTS.some(function(s){ return !!photos[s.key]; });
+  var temMarcacaoModelo = MODEL_SLOTS.some(function(s){
+    var p = photos[s.key];
+    return p && (p.pins.length || p.strokes.length);
+  });
+  if(modo === "modelo" && temFoto &&
+     !confirm("Trocar para o modelo anatômico apaga as fotos já enviadas nesta etapa. Continuar?")) return;
+  if(modo === "foto" && temMarcacaoModelo &&
+     !confirm("Trocar para fotos apaga as marcações feitas no modelo anatômico. Continuar?")) return;
+  modoMarcacao = modo;
+  $("modeFoto").classList.toggle("on", modo === "foto");
+  $("modeModelo").classList.toggle("on", modo === "modelo");
+  photoGrid.style.display = modo === "foto" ? "" : "none";
+  modelGrid.style.display = modo === "modelo" ? "" : "none";
+  $("photoTip").style.display = modo === "foto" ? "" : "none";
+  if(modo === "modelo"){
+    PHOTO_SLOTS.forEach(function(s){ resetSlotFoto(s.key); });
+    carregarModelo();
+  } else {
+    MODEL_SLOTS.forEach(function(s){ delete photos[s.key]; updatePhotoStatus(s.key); });
+  }
+}
+$("modeFoto").addEventListener("click", function(){ ativarModo("foto"); });
+$("modeModelo").addEventListener("click", function(){ ativarModo("modelo"); });
 
 /* ============ CÓDIGO DA FICHA — 10 caracteres alfanuméricos ============ */
 /* O código é a CHAVE que cifra e abre a ficha (PBKDF2 + AES-GCM), por isso:
@@ -539,7 +664,15 @@ function buildFicha(){
     }
   };
   Object.keys(photos).forEach(function(k){
-    ficha.fotos[k] = { img: photos[k].img, strokes: photos[k].strokes, pins: photos[k].pins, imgFinal: photos[k].savedImg || null, marcacoesSalvas: !!photos[k].saved };
+    var p = photos[k];
+    var destino = k, origem = null;
+    MODEL_SLOTS.forEach(function(s){ if(s.key === k){ destino = s.destino; origem = "modelo"; } });
+    /* quadro do modelo sem nenhuma marcação não entra na ficha: não carrega
+       informação e só pesaria no envelope cifrado */
+    if(origem === "modelo" && !p.pins.length && !p.strokes.length) return;
+    var entrada = { img: p.img, strokes: p.strokes, pins: p.pins, imgFinal: p.savedImg || null, marcacoesSalvas: !!p.saved };
+    if(origem) entrada.origem = origem;
+    ficha.fotos[destino] = entrada;
   });
   return ficha;
 }
@@ -547,7 +680,7 @@ function lista(arr){ return arr && arr.length ? arr.join("; ") : "—"; }
 function linha(rotulo, valor){ return rotulo + ": " + (valor ? valor : "—"); }
 function fichaTexto(f){
   var L = [];
-  L.push("FICHA M.A.P.A. — AVALIAÇÃO DE MOVIMENTO E POSTURA");
+  L.push("FICHA M.A.P.A. — MODELO DE AVALIAÇÃO POSTURAL ANALÍTICA");
   if(f.codigo) L.push("Código da ficha: " + f.codigo);
   L.push("Preenchida em: " + new Date(f.enviadoEm).toLocaleString("pt-BR"));
   L.push("");
@@ -574,15 +707,15 @@ function fichaTexto(f){
   L.push(linha("Remédios / cirurgias / lesões", f.dor.historico));
   L.push(linha("Outras condições de saúde", f.dor.saude));
   L.push("");
-  L.push("== FOTOS E MARCAÇÕES ==");
+  L.push("== IMAGENS E MARCAÇÕES ==");
   var nomesFotos = Object.keys(f.fotos).map(function(k){
-    return rotuloFoto(k);
+    return tituloFoto(k, f.fotos[k]);
   });
-  L.push("Fotos enviadas: " + (nomesFotos.length ? nomesFotos.join(", ") : "nenhuma"));
+  L.push("Imagens enviadas: " + (nomesFotos.length ? nomesFotos.join(", ") : "nenhuma"));
   var marcadas = Object.keys(f.fotos).filter(function(k){ return (f.fotos[k].pins && f.fotos[k].pins.length) || (f.fotos[k].strokes && f.fotos[k].strokes.length); });
-  L.push("Fotos com pontos ou áreas de dor marcados pelo paciente: " + marcadas.length);
+  L.push("Imagens com pontos ou áreas de dor marcados pelo paciente: " + marcadas.length);
   var salvas = Object.keys(f.fotos).filter(function(k){ return f.fotos[k].imgFinal; }).length;
-  if(salvas) L.push("Fotos com marcações salvas e gravadas na imagem: " + salvas);
+  if(salvas) L.push("Imagens com marcações salvas e gravadas: " + salvas);
   L.push("");
   L.push("== PSICOFÍSICO E SOCIAL ==");
   L.push(linha("Sono", f.psicossocial.sono));
@@ -729,7 +862,7 @@ function gerarPdfFicha(f, cb){
     var W = 210, M = 16, y = 18;
     doc.setFont("helvetica", "bold"); doc.setFontSize(17);
     doc.setTextColor(14,124,116);
-    doc.text("Ficha M.A.P.A. — Avaliação de Movimento e Postura", M, y); y += 7;
+    doc.text("Ficha M.A.P.A. — Modelo de Avaliação Postural Analítica", M, y); y += 7;
     doc.setFontSize(10.5); doc.setFont("helvetica", "normal"); doc.setTextColor(60,60,60);
     var lines = doc.splitTextToSize(fichaTexto(f), W - M*2);
     lines.forEach(function(ln){
@@ -740,13 +873,15 @@ function gerarPdfFicha(f, cb){
     function nextPhoto(i){
       if(i >= keys.length){ doc.save(nomeArquivo(f).replace(".mapa",".pdf")); cb(true); return; }
       var key = keys[i];
+      var chaveFoto = key;
       var saved = photos[key];
+      if(!saved){ MODEL_SLOTS.forEach(function(s){ if(s.destino === key && photos[s.key]){ saved = photos[s.key]; chaveFoto = s.key; } }); }
       if(!saved){ return nextPhoto(i+1); }
       var comFoto = function(dataUrl){
         if(dataUrl){
           doc.addPage();
           doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
-          doc.text("Foto — " + rotuloFoto(key), M, 18);
+          doc.text(tituloFoto(key, f.fotos[key]), M, 18);
           var img2 = new Image();
           img2.onload = function(){
             var w = 150, h = w * img2.naturalHeight / img2.naturalWidth;
@@ -758,7 +893,7 @@ function gerarPdfFicha(f, cb){
         } else nextPhoto(i+1);
       };
       if(saved.savedImg) comFoto(saved.savedImg);
-      else photoComposite(key, comFoto);
+      else photoComposite(chaveFoto, comFoto);
     }
     nextPhoto(0);
   } catch(e){ cb(false); }
@@ -1242,10 +1377,10 @@ function renderProPhotos(){
     var nPins = (f.pins || []).length, nAreas = (f.strokes || []).length;
     var box = document.createElement("div");
     box.className = "photo-slot";
-    box.innerHTML = '<header><strong>' + rotuloFoto(k, true) + '</strong></header>' +
+    box.innerHTML = '<header><strong>' + escHtml(tituloFoto(k, f)) + '</strong></header>' +
       '<div class="photo-view" style="margin:0 14px;"><img alt="Foto do paciente — ' + escHtml(k) + '" /><canvas width="800" height="1000" style="display:none;"></canvas></div>' +
       '<div class="photo-caption">' +
-        (f.imgFinal ? "Foto com as marcações já gravadas na imagem pelo paciente." : "Foto original com os marcadores desenhados por cima.") +
+        (f.imgFinal ? "Imagem com as marcações já gravadas pelo paciente." : "Imagem original com os marcadores desenhados por cima.") +
         ' Pontos marcados: ' + nPins + ' · Áreas pintadas: ' + nAreas + '.' +
       '</div>';
     grid.appendChild(box);
@@ -1291,8 +1426,8 @@ function renderProPhotos(){
             falhou(); return;
           }
           cap.innerHTML = (atual.gravada
-            ? "Foto com as marcações já gravadas na imagem pelo paciente."
-            : "Foto original com os marcadores desenhados por cima.") +
+            ? "Imagem com as marcações já gravadas pelo paciente."
+            : "Imagem original com os marcadores desenhados por cima.") +
             ' Pontos marcados: ' + nPins + ' · Áreas pintadas: ' + nAreas + '.';
           if(atual.gravada){
             cv.style.display = "none"; /* marcadores já estão gravados na imagem */
@@ -1595,7 +1730,10 @@ function gerarAnalise(f){
   var L = [];
   var dor = f.dor, psi = f.psicossocial, pos = f.postura;
   L.push("PRÉ-DIAGNÓSTICO AUTOMÁTICO — M.A.P.A.");
-  L.push("Hipóteses geradas a partir do questionário, das fotos marcadas e dos padrões relatados. Validar na avaliação presencial.");
+  var usouModelo = Object.keys(f.fotos || {}).some(function(k){ return f.fotos[k] && f.fotos[k].origem === "modelo"; });
+  L.push(usouModelo
+    ? "Hipóteses geradas a partir do questionário, das marcações no modelo anatômico (o paciente optou por não enviar fotos — sem leitura de alinhamento postural real) e dos padrões relatados. Validar na avaliação presencial."
+    : "Hipóteses geradas a partir do questionário, das fotos marcadas e dos padrões relatados. Validar na avaliação presencial.");
   L.push("");
   L.push("SÍNTESE DOS SINTOMAS");
   L.push("• Queixa: " + (dor.queixa || "—"));
@@ -1646,8 +1784,10 @@ function gerarAnalise(f){
   if(/Mais de 1 ano|6 meses a 1 ano|3 a 6 meses/.test(dor.tempo || ""))
     hip.push("Quadro com tempo de evolução prolongado (" + dor.tempo.toLowerCase() + ") — considerar componente de sensibilização e fatores psicossociais na manutenção da dor, não apenas o tecido local.");
   if(!hip.length)
-    hip.push("Disfunção mecânica regional compatível com os pontos marcados nas fotos — a correlação com a cadeia cinética completa (postura adotada, padrões de movimento e rotina) deve ser confirmada nos testes da avaliação presencial.");
-  hip.push("Leitura pela cadeia cinética (Método M.A.P.A.): o ponto da dor nem sempre é a causa — correlacionar os pontos marcados com os desvios visíveis nas fotos (alinhamento de cabeça, ombros, pelve, joelhos e pés) e com os padrões posturais relatados antes de fechar o diagnóstico.");
+    hip.push("Disfunção mecânica regional compatível com os pontos marcados — a correlação com a cadeia cinética completa (postura adotada, padrões de movimento e rotina) deve ser confirmada nos testes da avaliação presencial.");
+  hip.push(usouModelo
+    ? "Leitura pela cadeia cinética (Método M.A.P.A.): o ponto da dor nem sempre é a causa — como as marcações foram feitas no modelo anatômico, sem fotos do paciente, o alinhamento real (cabeça, ombros, pelve, joelhos e pés) precisa ser confirmado na avaliação presencial ou com fotos antes de fechar o diagnóstico."
+    : "Leitura pela cadeia cinética (Método M.A.P.A.): o ponto da dor nem sempre é a causa — correlacionar os pontos marcados com os desvios visíveis nas fotos (alinhamento de cabeça, ombros, pelve, joelhos e pés) e com os padrões posturais relatados antes de fechar o diagnóstico.");
   hip.forEach(function(h, i){ L.push((i+1) + ". " + h); });
   L.push("");
   L.push("SINAIS DE ALERTA A VERIFICAR NA AVALIAÇÃO");
@@ -1828,7 +1968,7 @@ function executarLaudo(modo){
           novaPagina();
           var pf = f.fotos[ph.key];
           doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
-          doc.text("Foto — " + rotuloFoto(ph.key), M, y); y += 7;
+          doc.text(tituloFoto(ph.key, pf), M, y); y += 7;
           doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(90,90,90);
           doc.text("Pontos marcados: " + ((pf.pins || []).length) + "  ·  Áreas pintadas: " + ((pf.strokes || []).length), M, y); y += 6;
           if(ph.url && ph.w && ph.h){
@@ -1868,7 +2008,7 @@ function executarLaudo(modo){
     });
     fotos.forEach(function(ph){
       var pf = f.fotos[ph.key];
-      html += "<h2 style='color:#0e7c74; border-bottom:1px solid #0e7c74;'>Foto — " + escHtml(rotuloFoto(ph.key)) + "</h2>" +
+      html += "<h2 style='color:#0e7c74; border-bottom:1px solid #0e7c74;'>" + escHtml(tituloFoto(ph.key, pf)) + "</h2>" +
         "<p>Pontos marcados: " + ((pf.pins || []).length) + " · Áreas pintadas: " + ((pf.strokes || []).length) + "</p>";
       if(ph.url) html += "<img src='" + escHtml(ph.url) + "' style='max-width:100%; border:1px solid #ccc; border-radius:8px;'>";
     });
@@ -1911,7 +2051,7 @@ var shareBtn = $("shareLinkBtn");
 if(shareBtn){
   shareBtn.addEventListener("click", function(){
     var url = "https://mapa-cyan.netlify.app/";
-    var dados = { title: "M.A.P.A. — Avaliação de Movimento e Postura", text: "Avaliação postural e de movimento do Cyan Lopes — responda em casa, sem cadastro.", url: url };
+    var dados = { title: "M.A.P.A. — Modelo de Avaliação Postural Analítica", text: "Avaliação postural e de movimento do Cyan Lopes — responda em casa, sem cadastro.", url: url };
     function copiou(){
       shareBtn.textContent = "Link copiado ✓ — agora cole onde quiser";
       setTimeout(function(){ shareBtn.textContent = "Compartilhar o link do M.A.P.A."; }, 3500);
