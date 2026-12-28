@@ -173,7 +173,7 @@ function drawHeat(ctx, strokes, W, H){
    pintam alfinetes (pré-visualização, gravação na foto e painel). */
 function desenharAlfinete(ctx, x, y, r, rotulo){
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
-  ctx.fillStyle = "#D9481F"; ctx.fill();
+  ctx.fillStyle = "#D9232E"; ctx.fill();
   ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
   ctx.fillStyle = "#fff"; ctx.font = "700 " + (r*1.05) + "px Archivo, sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -2066,16 +2066,16 @@ function executarLaudo(modo){
     /* Fallback sem jsPDF: relatório em HTML, com as fotos embutidas */
     var html = "<!doctype html><meta charset='utf-8'><title>Relatório de Diagnóstico — ADEP</title>" +
       "<body style='font-family:sans-serif; max-width:760px; margin:24px auto; color:#222;'>" +
-      "<h1 style='color:#0e7c74;'>Relatório de Diagnóstico — ADEP</h1>" +
+      "<h1 style='color:#161513;'>Relatório de Diagnóstico — ADEP</h1>" +
       "<p><strong>Paciente:</strong> " + escHtml(nome) + "<br><strong>Data da ficha:</strong> " + escHtml(dataFicha) +
       "<br><strong>Código da ficha:</strong> " + escHtml(f.codigo || "—") + "</p>";
     secoes.forEach(function(s){
-      html += "<h2 style='color:#0e7c74; border-bottom:1px solid #0e7c74;'>" + escHtml(s.titulo) + "</h2>" +
+      html += "<h2 style='color:#161513; border-bottom:1px solid #161513;'>" + escHtml(s.titulo) + "</h2>" +
         "<p style='white-space:pre-wrap;'>" + escHtml(s.texto) + "</p>";
     });
     fotos.forEach(function(ph){
       var pf = f.fotos[ph.key];
-      html += "<h2 style='color:#0e7c74; border-bottom:1px solid #0e7c74;'>" + escHtml(tituloFoto(ph.key, pf)) + "</h2>" +
+      html += "<h2 style='color:#161513; border-bottom:1px solid #161513;'>" + escHtml(tituloFoto(ph.key, pf)) + "</h2>" +
         "<p>Pontos marcados: " + ((pf.pins || []).length) + " · Áreas pintadas: " + ((pf.strokes || []).length) + "</p>";
       if(ph.url) html += "<img src='" + escHtml(ph.url) + "' style='max-width:100%; border:1px solid #ccc; border-radius:8px;'>";
     });

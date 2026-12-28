@@ -13,7 +13,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://ztqtqidrialpajjbmhcz.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none';" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Avaliação postural e de movimento do Cyan Lopes — conte a história da sua dor, marque nas suas fotos de postura e envie a ficha criptografada. Sem cadastro." />
-    <meta name="theme-color" content="#0E7C74" />
+    <meta name="theme-color" content="#161513" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta property="og:type" content="website" />
@@ -34,23 +34,23 @@
       body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
       * { box-sizing: border-box; }
       :root{
-        --bg:#EDF4F1;
-        --bg-soft:#E3EEE9;
+        --bg:#F4F2EC;
+        --bg-soft:#ECE9E0;
         --surface:#FFFFFF;
-        --surface-2:#F5FAF8;
-        --ink:#14332F;
-        --ink-2:#41605A;
-        --ink-3:#6E8A83;
-        --line:#CFE0D9;
-        --teal:#0E7C74;
-        --teal-dark:#0A5F59;
-        --teal-soft:#D9EDE7;
-        --teal-softer:#EBF5F1;
-        --pain:#D9481F;
-        --pain-soft:#FDEEE8;
+        --surface-2:#FAF8F3;
+        --ink:#161513;
+        --ink-2:#4A4741;
+        --ink-3:#7A766D;
+        --line:#DDD9CE;
+        --teal:#161513;
+        --teal-dark:#000000;
+        --teal-soft:#E9E6DC;
+        --teal-softer:#F3F1EA;
+        --pain:#D9232E;
+        --pain-soft:#FBEAEA;
         --amber:#E8A33D;
         --radius:18px;
-        --shadow:0 10px 30px rgba(20,51,47,.08);
+        --shadow:0 10px 30px rgba(22,21,19,.08);
       }
       html{ scroll-behavior:smooth; }
       body{
@@ -67,7 +67,7 @@
 
       /* ---------- Header ---------- */
       header.hero{
-        background:linear-gradient(160deg, #0E7C74 0%, #0A5F59 78%);
+        background:linear-gradient(160deg, #161513 0%, #000000 78%);
         color:#fff;
         padding:30px 0 64px;
       }
@@ -82,16 +82,16 @@
       .hero-mark svg{ display:block; }
       .hero-mark img{ width:100%; height:100%; object-fit:cover; border-radius:12px; display:block; }
       .hero h1{ font-size:clamp(1.7rem, 5vw, 2.4rem); font-weight:800; letter-spacing:.01em; }
-      .hero .sub{ color:#CDEAE2; font-size:.98rem; margin-top:2px; }
+      .hero .sub{ color:#E9E6DC; font-size:.98rem; margin-top:2px; }
       .hero p.lead{
         margin:20px 0 0; max-width:56ch;
-        font-size:1.02rem; color:#EAF6F2;
+        font-size:1.02rem; color:#F3F1EA;
       }
       .hero-meta{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
       .hero-meta span{
         background:rgba(255,255,255,.13);
         border:1px solid rgba(255,255,255,.25);
-        color:#EAF6F2; font-size:.82rem; font-weight:600;
+        color:#F3F1EA; font-size:.82rem; font-weight:600;
         padding:6px 12px; border-radius:999px;
       }
 
@@ -195,7 +195,7 @@
         border:0; background:transparent; color:var(--ink-2); cursor:pointer;
         font:600 .88rem "Archivo",sans-serif; padding:8px 14px; border-radius:9px; min-height:40px;
       }
-      .seg button.on{ background:var(--surface); color:var(--teal-dark); box-shadow:0 2px 8px rgba(20,51,47,.12); }
+      .seg button.on{ background:var(--surface); color:var(--teal-dark); box-shadow:0 2px 8px rgba(22,21,19,.12); }
       .tool-btn{
         display:inline-flex; align-items:center; gap:8px; cursor:pointer;
         border:1.5px solid var(--line); background:var(--surface-2); color:var(--ink-2);
@@ -228,8 +228,8 @@
         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
       }
       .photo-drop small{ font-weight:500; color:var(--ink-2); }
-      .photo-view{ position:relative; margin:0 14px; border-radius:12px; overflow:hidden; background:#E7F0EC; border:1px solid var(--line); line-height:0; min-height:120px; touch-action:none; overscroll-behavior:none; }
-      .photo-view img{ background:#E7F0EC; touch-action:none; }
+      .photo-view{ position:relative; margin:0 14px; border-radius:12px; overflow:hidden; background:#F3F1EA; border:1px solid var(--line); line-height:0; min-height:120px; touch-action:none; overscroll-behavior:none; }
+      .photo-view img{ background:#F3F1EA; touch-action:none; }
       .photo-view img{ width:100%; display:block; }
       .photo-view canvas{ position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
       /* zoom por pinça (dois dedos abrindo/fechando): imagem, marcações e
@@ -239,7 +239,7 @@
       .zoom-layer{ position:relative; transform-origin:0 0; will-change:transform; }
       .zoom-reset{
         position:absolute; top:8px; right:8px; z-index:8; display:none;
-        border:1px solid rgba(20,51,47,.18); border-radius:999px; cursor:pointer;
+        border:1px solid rgba(22,21,19,.18); border-radius:999px; cursor:pointer;
         background:rgba(255,255,255,.88); color:var(--ink-2);
         font:700 .72rem "Archivo",sans-serif; line-height:1; padding:8px 11px;
         -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
@@ -255,7 +255,7 @@
         display:flex; flex-direction:column; gap:6px;
         background:rgba(255,255,255,.78);
         -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
-        border:1px solid rgba(20,51,47,.14); border-radius:22px; padding:6px;
+        border:1px solid rgba(22,21,19,.14); border-radius:22px; padding:6px;
       }
       .tools-row{ display:flex; gap:6px; justify-content:center; width:100%; }
       /* botões em coluna (ícone sobre o rótulo), como barra de abas do celular:
@@ -326,13 +326,13 @@
         background:var(--ink); color:#fff; border-radius:14px;
         padding:16px 18px; margin:4px 0 14px; text-align:center;
       }
-      .protocol-box .p-label{ font-size:.8rem; font-weight:600; color:#BFE3D8; letter-spacing:.04em; }
+      .protocol-box .p-label{ font-size:.8rem; font-weight:600; color:#E9E6DC; letter-spacing:.04em; }
       .protocol-code{
         font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         font-size:clamp(1.7rem, 7vw, 2.3rem); font-weight:700; letter-spacing:.14em;
         margin:6px 0 4px; word-break:break-all; line-height:1.2;
       }
-      .protocol-box .p-hint{ font-size:.84rem; color:#D7EDE5; margin:0; }
+      .protocol-box .p-hint{ font-size:.84rem; color:#E9E6DC; margin:0; }
       .protocol-chip{
         display:inline-block; background:var(--ink); color:#fff; border-radius:10px;
         font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -390,7 +390,7 @@
       .consent input{ width:22px; height:22px; accent-color:var(--teal); flex:0 0 auto; margin-top:2px; }
       .finish-actions{ display:grid; gap:10px; margin-top:16px; }
       .form-msg{ display:none; margin-top:14px; border-radius:12px; padding:12px 14px; font-size:.92rem; font-weight:600; }
-      .form-msg.err{ display:block; background:var(--pain-soft); color:var(--pain); border:1px solid #F3C4B4; }
+      .form-msg.err{ display:block; background:var(--pain-soft); color:var(--pain); border:1px solid #F0C9C9; }
       .form-msg.ok{ display:block; background:var(--teal-soft); color:var(--teal-dark); border:1px solid var(--teal-soft); }
       footer.foot{ text-align:center; color:var(--ink-3); font-size:.84rem; margin-top:28px; }
       footer.foot strong{ color:var(--ink-2); font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
