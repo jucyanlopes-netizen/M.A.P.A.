@@ -632,7 +632,7 @@ function carregarModelo(){
     img.onerror = function(){
       var st = $("status_"+slot.key);
       st.className = "photo-status show";
-      st.textContent = "Não foi possível carregar o modelo anatômico nesta cópia da ferramenta. Envie suas fotos ou abra o link principal do M.A.P.A.";
+      st.textContent = "Não foi possível carregar o modelo anatômico nesta cópia da ferramenta. Envie suas fotos ou abra o link principal do ADEP";
     };
     img.src = slot.img;
   });
@@ -747,7 +747,7 @@ function lista(arr){ return arr && arr.length ? arr.join("; ") : "—"; }
 function linha(rotulo, valor){ return rotulo + ": " + (valor ? valor : "—"); }
 function fichaTexto(f){
   var L = [];
-  L.push("FICHA M.A.P.A. — MODELO DE AVALIAÇÃO POSTURAL ANALÍTICA");
+  L.push("FICHA ADEP — ANÁLISE DE DOR E ESTRUTURA POSTURAL");
   if(f.codigo) L.push("Código da ficha: " + f.codigo);
   L.push("Preenchida em: " + new Date(f.enviadoEm).toLocaleString("pt-BR"));
   L.push("");
@@ -891,7 +891,7 @@ function slugNome(n){
   return (n || "paciente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").toLowerCase();
 }
 function nomeArquivo(f){
-  return "ficha-mapa-" + slugNome(f.paciente.nome) + ".mapa";
+  return "ficha-adep-" + slugNome(f.paciente.nome) + ".mapa";
 }
 
 /* ============ EXPORTAR IMAGENS DO MAPA / FOTOS ============ */
@@ -929,7 +929,7 @@ function gerarPdfFicha(f, cb){
     var W = 210, M = 16, y = 18;
     doc.setFont("helvetica", "bold"); doc.setFontSize(17);
     doc.setTextColor(14,124,116);
-    doc.text("Ficha M.A.P.A. — Modelo de Avaliação Postural Analítica", M, y); y += 7;
+    doc.text("Ficha ADEP — Análise de Dor e Estrutura Postural", M, y); y += 7;
     doc.setFontSize(10.5); doc.setFont("helvetica", "normal"); doc.setTextColor(60,60,60);
     var lines = doc.splitTextToSize(fichaTexto(f), W - M*2);
     lines.forEach(function(ln){
@@ -1191,7 +1191,7 @@ var __recoveryToken = null;
       if(res.ok){ mostrarPainelPro(); return; }
       if(res.motivo === "bloqueado") erro("Conta bloqueada após 3 tentativas erradas. Tente de novo após " + fmtHoraBloqueio(res.ate) + " — ou use “Esqueci a senha”.");
       else if(res.motivo === "credenciais") erro("E-mail ou senha incorretos. Confira e tente de novo.");
-      else if(res.motivo === "banco-desativado") erro("O banco do M.A.P.A. ainda não foi ativado.");
+      else if(res.motivo === "banco-desativado") erro("O banco do ADEP ainda não foi ativado.");
       else erro("Não consegui falar com o servidor de login agora. Tente de novo em instantes.");
     });
   });
@@ -1245,7 +1245,7 @@ var __recoveryToken = null;
         return;
       }
       if(res.motivo === "ja-existe") erro("Já existe uma conta com este e-mail. Toque em “Voltar ao login” e entre com a sua senha — ou use “Esqueci a senha” no login para criar uma nova.");
-      else if(res.motivo === "banco-desativado") erro("O banco do M.A.P.A. ainda não foi ativado.");
+      else if(res.motivo === "banco-desativado") erro("O banco do ADEP ainda não foi ativado.");
       else erro("Não consegui criar a conta agora. Confira o e-mail e tente de novo em instantes.");
     });
   });
@@ -1316,7 +1316,7 @@ $("sendBtn").addEventListener("click", function(){
       codigoCifradoAtual = await encryptFicha(leve, fichaAtual.codigo || codigoAtual);
     } catch(e){
       msg.classList.add("err");
-      msg.textContent = "Não consegui criptografar a ficha neste navegador (a criptografia precisa de uma conexão segura — abra pelo link https do M.A.P.A.). Tente de novo pelo link, não pelo arquivo baixado.";
+      msg.textContent = "Não consegui criptografar a ficha neste navegador (a criptografia precisa de uma conexão segura — abra pelo link https do ADEP). Tente de novo pelo link, não pelo arquivo baixado.";
       return;
     }
     window.__codigoCifradoAtual = codigoCifradoAtual;
@@ -1384,12 +1384,12 @@ $("copyShareMsgBtn").addEventListener("click", function(){
   var textoMsg;
   if(window.__fichaGuardadaNoBanco){
     textoMsg =
-      "Olá, Cyan! Minha ficha M.A.P.A. está pronta.\n" +
+      "Olá, Cyan! Minha ficha ADEP está pronta.\n" +
       "Código da ficha (10 caracteres): " + (fichaAtual.codigo || codigoAtual) + "\n" +
       "É só digitar esse código no painel do profissional para abrir a minha avaliação.";
   } else {
     textoMsg =
-      "Minha ficha M.A.P.A. está pronta.\n" +
+      "Minha ficha ADEP está pronta.\n" +
       "Código da ficha (10 caracteres — é a chave que abre a avaliação): " + (fichaAtual.codigo || codigoAtual) + "\n\n" +
       "Código completo CIFRADO da ficha (só abre com o código de 10 caracteres acima):\n" +
       (window.__codigoCifradoAtual || $("fichaCode").value);
@@ -1607,7 +1607,7 @@ $("proImportCodeBtn").addEventListener("click", async function(){
   }
   var longo = extrairCodigoCompleto(bruto);
   if(longo.indexOf("MAPA2.") === 0){
-    proMsgShow("Esta ficha é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do M.A.P.A.", false);
+    proMsgShow("Esta ficha é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do ADEP", false);
     return;
   }
   if(longo.indexOf("MAPA3.") === 0 || longo.indexOf("MAPA1.") === 0){
@@ -1623,7 +1623,7 @@ $("proImportCodeBtn").addEventListener("click", async function(){
     } catch(e){
       if(e && e.codigoErrado) proMsgShow("O código de 10 caracteres não confere com esta ficha — confira os caracteres digitados (letras e números, sem trocar O por 0 nem I por 1).", false);
       else if(e && e.codigoIncompleto) proMsgShow("O código completo foi colado incompleto ou quebrado na cópia — parte dele se perdeu no caminho. Peça ao paciente o arquivo .mapa (é a forma mais segura) ou que copie o código completo de novo, sem cortar o final.", false);
-      else if(e && e.formatoAntigo) proMsgShow("Esta ficha é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do M.A.P.A.", false);
+      else if(e && e.formatoAntigo) proMsgShow("Esta ficha é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do ADEP", false);
       else proMsgShow("Não consegui ler esse conteúdo. Confira se é o código completo cifrado da ficha (começa com MAPA3.), a mensagem completa do paciente ou o conteúdo de um arquivo .mapa.", false);
     }
     return;
@@ -1651,7 +1651,7 @@ $("proFileIn").addEventListener("change", function(){
       } else if(e && e.codigoErrado){
         proMsgShow("O código de 10 caracteres não confere com este arquivo — confira os caracteres digitados (letras e números, sem trocar O por 0 nem I por 1).", false);
       } else if(e && e.formatoAntigo){
-        proMsgShow("Este arquivo é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do M.A.P.A.", false);
+        proMsgShow("Este arquivo é do formato antigo (MAPA2) e não abre mais — a chave privada foi descontinuada. Peça ao paciente uma nova ficha pela versão atual do ADEP", false);
       } else {
         proMsgShow("Não consegui ler esse arquivo. Confira se é a ficha .mapa gerada pela ferramenta — o código de 10 caracteres, sozinho, não é um arquivo de ficha.", false);
       }
@@ -1796,7 +1796,7 @@ function trechoDaReferencia(d, termos){
 function gerarAnalise(f){
   var L = [];
   var dor = f.dor, psi = f.psicossocial, pos = f.postura;
-  L.push("PRÉ-DIAGNÓSTICO AUTOMÁTICO — M.A.P.A.");
+  L.push("PRÉ-DIAGNÓSTICO AUTOMÁTICO — ADEP");
   var usouModelo = Object.keys(f.fotos || {}).some(function(k){ return f.fotos[k] && f.fotos[k].origem === "modelo"; });
   L.push(usouModelo
     ? "Hipóteses geradas a partir do questionário, das marcações no modelo anatômico (o paciente optou por não enviar fotos — sem leitura de alinhamento postural real) e dos padrões relatados. Validar na avaliação presencial."
@@ -1853,8 +1853,8 @@ function gerarAnalise(f){
   if(!hip.length)
     hip.push("Disfunção mecânica regional compatível com os pontos marcados — a correlação com a cadeia cinética completa (postura adotada, padrões de movimento e rotina) deve ser confirmada nos testes da avaliação presencial.");
   hip.push(usouModelo
-    ? "Leitura pela cadeia cinética (Método M.A.P.A.): o ponto da dor nem sempre é a causa — como as marcações foram feitas no modelo anatômico, sem fotos do paciente, o alinhamento real (cabeça, ombros, pelve, joelhos e pés) precisa ser confirmado na avaliação presencial ou com fotos antes de fechar o diagnóstico."
-    : "Leitura pela cadeia cinética (Método M.A.P.A.): o ponto da dor nem sempre é a causa — correlacionar os pontos marcados com os desvios visíveis nas fotos (alinhamento de cabeça, ombros, pelve, joelhos e pés) e com os padrões posturais relatados antes de fechar o diagnóstico.");
+    ? "Leitura pela cadeia cinética (Método ADEP): o ponto da dor nem sempre é a causa — como as marcações foram feitas no modelo anatômico, sem fotos do paciente, o alinhamento real (cabeça, ombros, pelve, joelhos e pés) precisa ser confirmado na avaliação presencial ou com fotos antes de fechar o diagnóstico."
+    : "Leitura pela cadeia cinética (Método ADEP): o ponto da dor nem sempre é a causa — correlacionar os pontos marcados com os desvios visíveis nas fotos (alinhamento de cabeça, ombros, pelve, joelhos e pés) e com os padrões posturais relatados antes de fechar o diagnóstico.");
   hip.forEach(function(h, i){ L.push((i+1) + ". " + h); });
   L.push("");
   L.push("SINAIS DE ALERTA A VERIFICAR NA AVALIAÇÃO");
@@ -1877,7 +1877,7 @@ function gerarAnalise(f){
     L.push("Nenhum documento da biblioteca cruzou com os termos deste caso. Adicione referências com palavras em comum com a queixa (região do corpo, postura, hábitos) para enriquecer o cruzamento.");
   }
   L.push("");
-  L.push("TEXTO DO DIAGNÓSTICO PROVÁVEL — ELABORADO PELO MOTOR M.A.P.A.");
+  L.push("TEXTO DO DIAGNÓSTICO PROVÁVEL — ELABORADO PELO MOTOR ADEP");
   L.push(textoDiagnosticoIA(f, hip, refs));
   return L.join("\n");
 }
@@ -1907,7 +1907,7 @@ function textoDiagnosticoIA(f, hip, refs){
   if(psi.sono && /mal|dor atrapalha/i.test(psi.sono)) contexto.push("o sono prejudicado (" + psi.sono.toLowerCase() + ")");
   if(psi.estresse >= 7) contexto.push("o estresse elevado (" + psi.estresse + "/10)");
   if(psi.medoMovimento && !/Não evito/.test(psi.medoMovimento)) contexto.push("a evitação de movimentos por medo da dor");
-  if(contexto.length) partes.push("Fatores que sustentam e mantêm o quadro: " + contexto.join("; ") + " — é sobre esse conjunto, e não só sobre o ponto da dor, que a conduta deve atuar (leitura de cadeia cinética do Método M.A.P.A.).");
+  if(contexto.length) partes.push("Fatores que sustentam e mantêm o quadro: " + contexto.join("; ") + " — é sobre esse conjunto, e não só sobre o ponto da dor, que a conduta deve atuar (leitura de cadeia cinética do Método ADEP).");
   if(refs && refs.length){
     var cit = refs.map(function(r){ return "“" + r.doc.titulo + "” (" + (r.doc.fonte || r.doc.tipo) + ")"; }).join("; ");
     partes.push("Esse raciocínio é sustentado pelas referências da biblioteca do profissional que cruzaram com este caso: " + cit + ". Os trechos de apoio estão na seção de cruzamento acima e devem ser conferidos no documento original.");
@@ -1922,7 +1922,7 @@ $("runAnalysisBtn").addEventListener("click", function(){
   $("analysisWrap").style.display = "";
   if(!$("proReview").value) $("proReview").value = txt;
   if(!$("proFinalDx").value){
-    var marcador = "TEXTO DO DIAGNÓSTICO PROVÁVEL — ELABORADO PELO MOTOR M.A.P.A.";
+    var marcador = "TEXTO DO DIAGNÓSTICO PROVÁVEL — ELABORADO PELO MOTOR ADEP";
     var posTxt = txt.indexOf(marcador);
     if(posTxt >= 0) $("proFinalDx").value = txt.slice(posTxt + marcador.length).trim();
   }
@@ -1988,7 +1988,7 @@ function executarLaudo(modo){
   var dataFicha = new Date(f.enviadoEm).toLocaleString("pt-BR");
   var secoes = [
     {titulo:"História e dados da avaliação", texto: fichaTexto(f)},
-    {titulo:"Pré-diagnóstico automático (motor M.A.P.A.)", texto: gerarAnalise(f)},
+    {titulo:"Pré-diagnóstico automático (motor ADEP)", texto: gerarAnalise(f)},
     {titulo:"Revisão do profissional", texto: $("proReview").value || "—"},
     {titulo:"Diagnóstico provável final", texto: $("proFinalDx").value || "—"},
     {titulo:"Conduta proposta", texto: $("proPlan").value || "—"}
@@ -2025,7 +2025,7 @@ function executarLaudo(modo){
         }
         /* Cabeçalho do relatório */
         doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.setTextColor(14,124,116);
-        doc.text("Relatório de Diagnóstico — M.A.P.A.", M, y); y += 8;
+        doc.text("Relatório de Diagnóstico — ADEP", M, y); y += 8;
         doc.setFont("helvetica","normal"); doc.setFontSize(11); doc.setTextColor(60,60,60);
         doc.text("Paciente: " + nome, M, y); y += 6;
         doc.text("Data da ficha: " + dataFicha + "   ·   Código da ficha: " + (f.codigo || "—"), M, y); y += 10;
@@ -2053,7 +2053,7 @@ function executarLaudo(modo){
         for(var p = 1; p <= n; p++){
           doc.setPage(p);
           doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(120,120,120);
-          doc.text("M.A.P.A. — Cyan Lopes · Relatório de diagnóstico · pág. " + p + " de " + n, M, 290);
+          doc.text("ADEP — Cyan Lopes · Relatório de diagnóstico · pág. " + p + " de " + n, M, 290);
         }
         if(modo === "share"){
           compartilharPdfWhatsApp(doc.output("blob"), nomeArq, nome);
@@ -2064,9 +2064,9 @@ function executarLaudo(modo){
       }catch(e){ /* cai para o HTML abaixo */ }
     }
     /* Fallback sem jsPDF: relatório em HTML, com as fotos embutidas */
-    var html = "<!doctype html><meta charset='utf-8'><title>Relatório de Diagnóstico — M.A.P.A.</title>" +
+    var html = "<!doctype html><meta charset='utf-8'><title>Relatório de Diagnóstico — ADEP</title>" +
       "<body style='font-family:sans-serif; max-width:760px; margin:24px auto; color:#222;'>" +
-      "<h1 style='color:#0e7c74;'>Relatório de Diagnóstico — M.A.P.A.</h1>" +
+      "<h1 style='color:#0e7c74;'>Relatório de Diagnóstico — ADEP</h1>" +
       "<p><strong>Paciente:</strong> " + escHtml(nome) + "<br><strong>Data da ficha:</strong> " + escHtml(dataFicha) +
       "<br><strong>Código da ficha:</strong> " + escHtml(f.codigo || "—") + "</p>";
     secoes.forEach(function(s){
@@ -2099,8 +2099,8 @@ function compartilharPdfWhatsApp(blob, nomeArq, nome){
   if(navigator.canShare && navigator.canShare({files:[arquivo]})){
     navigator.share({
       files:[arquivo],
-      title:"Relatório de Diagnóstico — M.A.P.A.",
-      text:"Relatório de diagnóstico M.A.P.A. de " + nome + " — Cyan Lopes."
+      title:"Relatório de Diagnóstico — ADEP",
+      text:"Relatório de diagnóstico ADEP de " + nome + " — Cyan Lopes."
     }).then(function(){
       info("Relatório compartilhado. Lembre-se: envie só no privado do paciente, nunca em grupo.");
     }).catch(function(){ /* usuário cancelou: não faz nada */ });
@@ -2118,10 +2118,10 @@ var shareBtn = $("shareLinkBtn");
 if(shareBtn){
   shareBtn.addEventListener("click", function(){
     var url = "https://mapa-cyan.netlify.app/";
-    var dados = { title: "M.A.P.A. — Modelo de Avaliação Postural Analítica", text: "Avaliação postural e de movimento do Cyan Lopes — responda em casa, sem cadastro.", url: url };
+    var dados = { title: "ADEP — Análise de Dor e Estrutura Postural", text: "Avaliação postural e de movimento do Cyan Lopes — responda em casa, sem cadastro.", url: url };
     function copiou(){
       shareBtn.textContent = "Link copiado ✓ — agora cole onde quiser";
-      setTimeout(function(){ shareBtn.textContent = "Compartilhar o link do M.A.P.A."; }, 3500);
+      setTimeout(function(){ shareBtn.textContent = "Compartilhar o link do ADEP"; }, 3500);
     }
     if(navigator.share){
       navigator.share(dados).catch(function(){ /* usuário cancelou: não faz nada */ });

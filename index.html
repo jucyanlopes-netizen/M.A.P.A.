@@ -8,8 +8,8 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="M.A.P.A." />
-    <title>M.A.P.A. — Modelo de Avaliação Postural Analítica</title>
+    <meta name="apple-mobile-web-app-title" content="ADEP" />
+    <title>ADEP — Análise de Dor e Estrutura Postural</title>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://ztqtqidrialpajjbmhcz.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none';" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Avaliação postural e de movimento do Cyan Lopes — conte a história da sua dor, marque nas suas fotos de postura e envie a ficha criptografada. Sem cadastro." />
@@ -17,15 +17,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="M.A.P.A. — Cyan Lopes" />
-    <meta property="og:title" content="M.A.P.A. — Modelo de Avaliação Postural Analítica" />
+    <meta property="og:site_name" content="ADEP — Cyan Lopes" />
+    <meta property="og:title" content="ADEP — Análise de Dor e Estrutura Postural" />
     <meta property="og:description" content="Conte a história da sua dor, marque nas suas fotos de postura e envie a ficha criptografada. Sem cadastro, direto no celular." />
     <meta property="og:url" content="https://mapa-cyan.netlify.app/" />
     <meta property="og:image" content="https://mapa-cyan.netlify.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="M.A.P.A. — Modelo de Avaliação Postural Analítica" />
+    <meta name="twitter:title" content="ADEP — Análise de Dor e Estrutura Postural" />
     <meta name="twitter:description" content="Avaliação postural e de movimento — responda em casa, sem cadastro." />
     <meta name="twitter:image" content="https://mapa-cyan.netlify.app/og-image.png" />
     <script defer src="vendor/jspdf.umd.min.js"></script>
@@ -80,6 +80,7 @@
         display:grid; place-items:center;
       }
       .hero-mark svg{ display:block; }
+      .hero-mark img{ width:100%; height:100%; object-fit:cover; border-radius:12px; display:block; }
       .hero h1{ font-size:clamp(1.7rem, 5vw, 2.4rem); font-weight:800; letter-spacing:.01em; }
       .hero .sub{ color:#CDEAE2; font-size:.98rem; margin-top:2px; }
       .hero p.lead{
@@ -400,17 +401,10 @@
     <header class="hero">
       <div class="wrap">
         <div class="hero-top">
-          <div class="hero-mark" aria-hidden="true">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round">
-              <circle cx="12" cy="4.4" r="1.9" fill="#fff" stroke="none"/>
-              <path d="M12 7v6M12 9.5 5.5 7M12 9.5 18.5 7M12 13l-3.4 6.5M12 13l3.4 6.5"/>
-              <circle cx="5.5" cy="7" r="1.4" fill="#FF8A3D" stroke="none"/>
-              <circle cx="18.5" cy="7" r="1.4" fill="#FF8A3D" stroke="none"/>
-            </svg>
-          </div>
+          <div class="hero-mark" aria-hidden="true"><img src="logo-simbolo-preto.png" alt="" /></div>
           <div>
-            <h1>M.A.P.A.</h1>
-            <div class="sub">Modelo de Avaliação Postural Analítica — Cyan Lopes</div>
+            <h1>ADEP</h1>
+            <div class="sub">Análise de Dor e Estrutura Postural — Cyan Lopes</div>
           </div>
         </div>
         <p class="lead">Antes da sua avaliação, conte a história da sua dor e marque nas suas fotos de postura onde ela aparece. Quanto mais completo o preenchimento, mais precisa será a análise do seu caso.</p>
@@ -420,7 +414,7 @@
           <span>Preencha de onde estiver</span>
         </div>
         <div style="margin-top:18px;">
-          <button type="button" id="shareLinkBtn" style="background:rgba(255,255,255,.16); border:1.5px solid rgba(255,255,255,.55); color:#fff; border-radius:12px; padding:10px 16px; font-weight:700; cursor:pointer;">Compartilhar o link do M.A.P.A.</button>
+          <button type="button" id="shareLinkBtn" style="background:rgba(255,255,255,.16); border:1.5px solid rgba(255,255,255,.55); color:#fff; border-radius:12px; padding:10px 16px; font-weight:700; cursor:pointer;">Compartilhar o link do ADEP</button>
         </div>
       </div>
     </header>
@@ -872,7 +866,7 @@
           </div>
           <div id="proCadastroWrap" class="group" style="display:none; border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--surface-2);">
             <span class="glabel" style="font-weight:700; font-size:.95rem; display:block; margin-bottom:6px;">Cadastre-se como profissional</span>
-            <p class="hint" style="margin:0 0 10px;">Crie a sua conta de acesso ao painel do M.A.P.A. com e-mail e senha (mínimo 8 caracteres). A conta é só sua: use o seu e-mail de trabalho. As fichas dos pacientes continuam protegidas pelo código de 10 caracteres — a conta, sozinha, não abre nenhuma ficha.</p>
+            <p class="hint" style="margin:0 0 10px;">Crie a sua conta de acesso ao painel do ADEP com e-mail e senha (mínimo 8 caracteres). A conta é só sua: use o seu e-mail de trabalho. As fichas dos pacientes continuam protegidas pelo código de 10 caracteres — a conta, sozinha, não abre nenhuma ficha.</p>
             <div class="group grid c2">
               <label class="f"><span>E-mail</span><input type="email" id="proCadastroEmail" placeholder="seu e-mail" autocomplete="email" maxlength="254" /></label>
               <label class="f"><span>Senha</span><input type="password" id="proCadastroSenha" placeholder="senha (mínimo 8 caracteres)" autocomplete="new-password" /></label>
@@ -939,7 +933,7 @@
 
           <div class="card">
             <h3>Biblioteca de evidências — base do motor de IA</h3>
-            <p class="hint">Deposite aqui os documentos que o motor de IA deve usar como referência ao elaborar o diagnóstico provável: livros, estudos, diretrizes e evidências. Envie o arquivo em texto (<strong>.txt</strong> ou <strong>.md</strong>) ou cole o trecho principal. Os documentos ficam guardados <strong>apenas neste navegador, enquanto esta página estiver aberta</strong> — nada sai da ferramenta nem vai para servidor. A base interna do M.A.P.A. já traz referências de partida, marcadas abaixo.</p>
+            <p class="hint">Deposite aqui os documentos que o motor de IA deve usar como referência ao elaborar o diagnóstico provável: livros, estudos, diretrizes e evidências. Envie o arquivo em texto (<strong>.txt</strong> ou <strong>.md</strong>) ou cole o trecho principal. Os documentos ficam guardados <strong>apenas neste navegador, enquanto esta página estiver aberta</strong> — nada sai da ferramenta nem vai para servidor. A base interna do ADEP já traz referências de partida, marcadas abaixo.</p>
             <div class="group grid c2">
               <label class="f"><span>Título do documento</span><input type="text" id="refTitulo" placeholder="Ex.: Diretriz de dor lombar — capítulo 3" maxlength="200" /></label>
               <label class="f"><span>Fonte / autor / ano</span><input type="text" id="refFonte" placeholder="Ex.: NICE, 2020 · ou Autor et al., 2023" maxlength="300" /></label>
@@ -1000,7 +994,7 @@
       </div><!-- /viewPro -->
 
       <footer class="foot">
-        <strong>M.A.P.A.</strong> · Modelo de Avaliação Postural Analítica · Cyan Lopes — Diagnóstico de Movimento e Biomecânica aplicada à performance sem dor · Sousa – PB
+        <strong>ADEP</strong> · Análise de Dor e Estrutura Postural · Cyan Lopes — Diagnóstico de Movimento e Biomecânica aplicada à performance sem dor · Sousa – PB
       </footer>
     </div>
 

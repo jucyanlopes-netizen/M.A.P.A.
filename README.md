@@ -1,19 +1,19 @@
-# M.A.P.A. — Modelo de Avaliação Postural Analítica
+# ADEP — Análise de Dor e Estrutura Postural
 
 **Ferramenta de avaliação postural e de movimento, criada por um personal trainer para seus pacientes — do questionário ao diagnóstico provável, com a ficha criptografada de ponta a ponta.**
 
 🔗 **Usar a ferramenta (pacientes, sem cadastro):** https://mapa-cyan.netlify.app/
-🌐 Link reserva: https://jucyanlopes-netizen.github.io/M.A.P.A./
+🌐 Link reserva: https://jucyanlopes-netizen.github.io/ADEP/
 
 > Criado por **Cyan Lopes** — personal trainer, especialista em Diagnóstico de Movimento e Biomecânica aplicada à Performance sem DOR — [@cyanlopes](https://instagram.com/cyanlopes) · Sousa, PB.
 
 ---
 
-## O problema que o M.A.P.A. resolve
+## O problema que o ADEP resolve
 
 Quem sente dor nas costas, no joelho ou no pescoço raramente consegue explicar onde dói, há quanto tempo e o que piora — e o profissional, sem uma coleta estruturada, avalia no escuro.
 
-O M.A.P.A. organiza essa coleta antes da consulta: o paciente responde em casa, no celular, e o profissional recebe uma ficha completa para avaliar junto com uma análise automática — e emitir o diagnóstico provável.
+O ADEP organiza essa coleta antes da consulta: o paciente responde em casa, no celular, e o profissional recebe uma ficha completa para avaliar junto com uma análise automática — e emitir o diagnóstico provável.
 
 ## O que o paciente faz
 
@@ -69,4 +69,4 @@ Basta abrir o `index.html` no navegador — não precisa de servidor, instalaç�
 
 ---
 
-*O M.A.P.A. é uma ferramenta de apoio à avaliação profissional. O diagnóstico provável emitido é uma hipótese clínica a ser confirmada pelo profissional — não substitui a avaliação presencial.*
+*O ADEP é uma ferramenta de apoio à avaliação profissional. O diagnóstico provável emitido é uma hipótese clínica a ser confirmada pelo profissional — não substitui a avaliação presencial.*
