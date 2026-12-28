@@ -368,8 +368,8 @@ function updateBrushPreview(){
   var op = photoState.opacity;
   var c = $("brushPreviewCircle");
   c.style.width = size + "px"; c.style.height = size + "px";
-  c.style.background = "rgba(217,72,31," + (0.45 * op/100) + ")";
-  c.style.borderColor = "rgba(217,72,31," + Math.max(0.25, op/100) + ")";
+  c.style.background = "rgba(217,35,46," + (0.45 * op/100) + ")";
+  c.style.borderColor = "rgba(217,35,46," + Math.max(0.25, op/100) + ")";
 }
 function sincronizarAjustes(){
   document.querySelectorAll(".brush-size-input").forEach(function(el){ el.value = photoState.size; });
@@ -446,8 +446,8 @@ PHOTO_SLOTS.concat(MODEL_SLOTS).forEach(function(slot){
       cursor.style.width = d + "px"; cursor.style.height = d + "px";
       cursor.style.left = (pt.x * 100) + "%"; cursor.style.top = (pt.y * 100) + "%";
       var op = photoState.tool === "brush" ? photoState.opacity/100 : 0.6;
-      cursor.style.background = "rgba(217,72,31," + (0.30 * op) + ")";
-      cursor.style.borderColor = "rgba(217,72,31," + Math.max(0.3, op) + ")";
+      cursor.style.background = "rgba(217,35,46," + (0.30 * op) + ")";
+      cursor.style.borderColor = "rgba(217,35,46," + Math.max(0.3, op) + ")";
       cursor.style.display = "block";
     }
     function hideCursor(){ cursor.style.display = "none"; }
@@ -928,7 +928,7 @@ function gerarPdfFicha(f, cb){
     var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
     var W = 210, M = 16, y = 18;
     doc.setFont("helvetica", "bold"); doc.setFontSize(17);
-    doc.setTextColor(14,124,116);
+    doc.setTextColor(22,21,19);
     doc.text("Ficha ADEP — Análise de Dor e Estrutura Postural", M, y); y += 7;
     doc.setFontSize(10.5); doc.setFont("helvetica", "normal"); doc.setTextColor(60,60,60);
     var lines = doc.splitTextToSize(fichaTexto(f), W - M*2);
@@ -947,7 +947,7 @@ function gerarPdfFicha(f, cb){
       var comFoto = function(dataUrl){
         if(dataUrl){
           doc.addPage();
-          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
+          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(22,21,19);
           doc.text(tituloFoto(key, f.fotos[key]), M, 18);
           var img2 = new Image();
           img2.onload = function(){
@@ -2011,9 +2011,9 @@ function executarLaudo(modo){
         function novaPagina(){ doc.addPage(); y = 18; }
         function titulo(t){
           if(y > 260) novaPagina();
-          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
+          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(22,21,19);
           doc.text(t, M, y); y += 7;
-          doc.setDrawColor(14,124,116); doc.line(M, y, W-M, y); y += 6;
+          doc.setDrawColor(22,21,19); doc.line(M, y, W-M, y); y += 6;
         }
         function paragrafo(txt){
           doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(50,50,50);
@@ -2024,7 +2024,7 @@ function executarLaudo(modo){
           y += 3;
         }
         /* Cabeçalho do relatório */
-        doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.setTextColor(14,124,116);
+        doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.setTextColor(22,21,19);
         doc.text("Relatório de Diagnóstico — ADEP", M, y); y += 8;
         doc.setFont("helvetica","normal"); doc.setFontSize(11); doc.setTextColor(60,60,60);
         doc.text("Paciente: " + nome, M, y); y += 6;
@@ -2034,7 +2034,7 @@ function executarLaudo(modo){
         fotos.forEach(function(ph){
           novaPagina();
           var pf = f.fotos[ph.key];
-          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(14,124,116);
+          doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(22,21,19);
           doc.text(tituloFoto(ph.key, pf), M, y); y += 7;
           doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(90,90,90);
           doc.text("Pontos marcados: " + ((pf.pins || []).length) + "  ·  Áreas pintadas: " + ((pf.strokes || []).length), M, y); y += 6;
