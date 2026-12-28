@@ -277,7 +277,8 @@ function criarSlot(slot, container, isModel){
       'Toque para enviar a foto<small>câmera ou galeria do celular</small>' +
       '<input type="file" accept="image/*" id="file_'+slot.key+'" style="display:none;" />' +
     '</label>') +
-    '<div class="photo-view" id="view_'+slot.key+'"'+(isModel ? '' : ' style="display:none;"')+'><img id="img_'+slot.key+'" alt="'+slot.label+'" /><canvas id="cv_'+slot.key+'" width="800" height="1000"></canvas>' +
+    '<div class="photo-view" id="view_'+slot.key+'"'+(isModel ? '' : ' style="display:none;"')+'><div class="zoom-layer" id="zoom_'+slot.key+'"><img id="img_'+slot.key+'" alt="'+slot.label+'" /><canvas id="cv_'+slot.key+'" width="800" height="1000"></canvas></div>' +
+    '<button type="button" class="zoom-reset" id="zoomreset_'+slot.key+'" aria-label="Voltar o zoom da imagem ao tamanho normal">Zoom 1x</button>' +
     barraFerramentas(slot.key) +
     '</div>' +
     '<div class="photo-actions" id="act_'+slot.key+'">' +
@@ -430,9 +431,11 @@ PHOTO_SLOTS.concat(MODEL_SLOTS).forEach(function(slot){
   setTimeout(function(){
     var cv = $("cv_"+slot.key);
     var viewEl = $("view_"+slot.key);
+    var layer = $("zoom_"+slot.key);
+    var resetBtn = $("zoomreset_"+slot.key);
     var cursor = document.createElement("div");
     cursor.className = "brush-cursor";
-    viewEl.appendChild(cursor);
+    layer.appendChild(cursor);
     function showCursor(pt){
       if(photoState.tool === "pin"){ cursor.style.display = "none"; return; }
       var largura = viewEl.clientWidth || 340;
@@ -453,10 +456,51 @@ PHOTO_SLOTS.concat(MODEL_SLOTS).forEach(function(slot){
       var r = cv.getBoundingClientRect();
       return { x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height };
     }
+    /* ---- zoom por pinça: dois dedos abrindo ampliam, fechando reduzem;
+       arrastar os dois dedos juntos move a imagem ampliada. Um dedo só
+       continua marcando, mesmo com zoom. ---- */
+    var zoom = { scale:1, tx:0, ty:0 };
+    var pointers = {}; /* pointerId -> {x,y} em coordenadas da tela */
+    var pinch = null;  /* {dist, midX, midY} do gesto em andamento */
+    var lastMark = null; /* marca recém-feita pelo 1º dedo, desfeita se virar pinça */
+    function aplicarZoom(){
+      var w = viewEl.clientWidth, h = viewEl.clientHeight;
+      zoom.scale = Math.max(1, Math.min(4, zoom.scale));
+      zoom.tx = Math.max(w - w*zoom.scale, Math.min(0, zoom.tx));
+      zoom.ty = Math.max(h - h*zoom.scale, Math.min(0, zoom.ty));
+      layer.style.transform = "translate("+zoom.tx+"px,"+zoom.ty+"px) scale("+zoom.scale+")";
+      resetBtn.classList.toggle("show", zoom.scale > 1.05);
+    }
+    function resetZoom(){ zoom = { scale:1, tx:0, ty:0 }; aplicarZoom(); }
+    resetBtn.addEventListener("click", resetZoom);
+    function doisPontos(){
+      var ids = Object.keys(pointers);
+      if(ids.length !== 2) return null;
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      return { dist: Math.hypot(a.x-b.x, a.y-b.y), midX:(a.x+b.x)/2, midY:(a.y+b.y)/2 };
+    }
+    function comecarPinca(){
+      /* desfaz a marca que o primeiro dedo acabou de fazer: o gesto era
+         zoom, não marcação */
+      var p = photos[slot.key];
+      if(p && lastMark && Date.now() - lastMark.quando < 400){
+        if(lastMark.tipo === "pin") p.pins = p.pins.filter(function(q){ return q !== lastMark.ref; });
+        if(lastMark.tipo === "stroke") p.strokes = p.strokes.filter(function(s){ return s !== lastMark.ref; });
+        touchPhoto(slot.key);
+        drawPhotoCanvas(slot.key);
+      }
+      lastMark = null;
+      drawingP = false; stroke = null; dragPin = null;
+      hideCursor();
+      pinch = doisPontos();
+    }
     cv.addEventListener("pointerdown", function(e){
       var p = photos[slot.key]; if(!p) return;
       e.preventDefault();
       travarRolagem();
+      pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
+      if(Object.keys(pointers).length === 2){ comecarPinca(); return; }
+      if(pinch) return;
       var pt = pos(e);
       showCursor(pt);
       if(photoState.tool === "pin"){
@@ -465,10 +509,11 @@ PHOTO_SLOTS.concat(MODEL_SLOTS).forEach(function(slot){
           if(Math.hypot(p.pins[i].x-pt.x, p.pins[i].y-pt.y) < 0.055){ dragPin = p.pins[i]; break; }
         }
         if(dragPin){ cv.setPointerCapture(e.pointerId); }
-        else { p.pins.push(pt); touchPhoto(slot.key); }
+        else { p.pins.push(pt); lastMark = { tipo:"pin", ref:pt, quando:Date.now() }; touchPhoto(slot.key); }
       } else if(photoState.tool === "brush"){
         drawingP = true; stroke = { size: photoState.size * 1.6, opacity: photoState.opacity/100, pts:[pt] };
         p.strokes.push(stroke);
+        lastMark = { tipo:"stroke", ref:stroke, quando:Date.now() };
         cv.setPointerCapture(e.pointerId);
         touchPhoto(slot.key);
       } else if(photoState.tool === "eraser"){
@@ -480,6 +525,23 @@ PHOTO_SLOTS.concat(MODEL_SLOTS).forEach(function(slot){
     });
     cv.addEventListener("pointermove", function(e){
       e.preventDefault();
+      if(pointers[e.pointerId]) pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
+      if(pinch){
+        var atual = doisPontos();
+        if(atual && pinch.dist > 0){
+          var r = viewEl.getBoundingClientRect();
+          var novaEscala = Math.max(1, Math.min(4, zoom.scale * (atual.dist / pinch.dist)));
+          /* o ponto da imagem sob o meio dos dedos fica sob o meio dos dedos */
+          var cx = (pinch.midX - r.left - zoom.tx) / zoom.scale;
+          var cy = (pinch.midY - r.top - zoom.ty) / zoom.scale;
+          zoom.scale = novaEscala;
+          zoom.tx = (atual.midX - r.left) - cx * novaEscala;
+          zoom.ty = (atual.midY - r.top) - cy * novaEscala;
+          aplicarZoom();
+        }
+        pinch = atual;
+        return;
+      }
       showCursor(pos(e));
       if(dragPin){
         var pt = pos(e);
@@ -493,7 +555,12 @@ PHOTO_SLOTS.concat(MODEL_SLOTS).forEach(function(slot){
       stroke.pts.push(pos(e));
       drawPhotoCanvas(slot.key);
     });
-    ["pointerup","pointercancel"].forEach(function(ev){ cv.addEventListener(ev, function(){ drawingP = false; stroke = null; dragPin = null; destravarRolagem(); }); });
+    ["pointerup","pointercancel"].forEach(function(ev){ cv.addEventListener(ev, function(e){
+      delete pointers[e.pointerId];
+      if(Object.keys(pointers).length < 2) pinch = null;
+      if(zoom.scale < 1.05) resetZoom();
+      drawingP = false; stroke = null; dragPin = null; destravarRolagem();
+    }); });
     cv.addEventListener("pointerleave", function(){ hideCursor(); destravarRolagem(); });
     /* o arraste do dedo não pode rolar a página: bloqueia o gesto de rolagem
        por toque que começa sobre a foto (o touch-action:none do CSS nem sempre
