@@ -255,7 +255,7 @@ var photos = {}; /* key -> {img: dataURL, strokes:[], pins:[{x,y}]} relative coo
 function barraFerramentas(key){
   return '<div class="photo-tools">' +
     '<div class="tools-adjust" id="adj_'+key+'">' +
-      '<label><span class="adj-nome">Tamanho</span><input type="range" class="brush-size-input" min="14" max="64" value="34" /></label>' +
+      '<label><span class="adj-nome">Tamanho</span><input type="range" class="brush-size-input" min="4" max="64" value="34" /></label>' +
       '<label><span class="adj-nome">Transparência</span><input type="range" class="brush-opacity-input" min="10" max="100" value="80" /><span class="adj-val brush-opacity-val">80%</span></label>' +
     '</div>' +
     '<div class="tools-row">' +
